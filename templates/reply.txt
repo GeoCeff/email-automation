@@ -1,0 +1,8 @@
+Hi {name},
+
+Thanks for getting back to me.
+
+I saw your note about "{subject}". I will follow up with the right details shortly.
+
+Best,
+{sender_name}

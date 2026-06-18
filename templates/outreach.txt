@@ -1,0 +1,11 @@
+Hi {first_name},
+
+I hope you are doing well. I am reaching out because I thought this might be useful for {company}.
+
+Would you be open to a quick reply if this is relevant?
+
+Best,
+{sender_name}
+
+Reason for contact: {consent_source}
+{unsubscribe_text}

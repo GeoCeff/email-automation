@@ -1,0 +1,3 @@
+email,first_name,last_name,company,opt_in,consent_source,notes
+alex@example.com,Alex,Rivera,Example Co,yes,Met at conference,Asked for a follow-up
+sam@example.com,Sam,Chen,Northstar Labs,yes,Website signup,Requested product details
