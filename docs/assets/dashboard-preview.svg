@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" role="img" aria-labelledby="title desc">
+  <title id="title">Auto Response Email dashboard preview</title>
+  <desc id="desc">A static preview of the local dashboard with metrics, navigation, and reply tools.</desc>
+  <rect width="1200" height="720" fill="#f5f7fb"/>
+  <rect x="0" y="0" width="1200" height="72" fill="#fff"/>
+  <text x="28" y="44" font-family="Segoe UI, Arial" font-size="22" font-weight="700" fill="#202938">Auto Response Email</text>
+  <rect x="0" y="72" width="220" height="648" fill="#fbfcfe"/>
+  <g font-family="Segoe UI, Arial" font-size="16" fill="#202938">
+    <rect x="18" y="104" width="184" height="38" rx="7" fill="#e6eefb"/>
+    <text x="36" y="129">Overview</text>
+    <text x="36" y="178">Queue</text>
+    <text x="36" y="226">Contacts</text>
+    <text x="36" y="274">Replies</text>
+    <text x="36" y="322">Schedules</text>
+  </g>
+  <g transform="translate(250 106)">
+    <g fill="#fff" stroke="#d7dee8">
+      <rect width="135" height="88" rx="8"/><rect x="151" width="135" height="88" rx="8"/>
+      <rect x="302" width="135" height="88" rx="8"/><rect x="453" width="135" height="88" rx="8"/>
+      <rect x="604" width="135" height="88" rx="8"/><rect x="755" width="135" height="88" rx="8"/>
+    </g>
+    <g font-family="Segoe UI, Arial" fill="#617084" font-size="13">
+      <text x="18" y="28">Contacts</text><text x="169" y="28">Eligible</text><text x="320" y="28">Suppressed</text>
+      <text x="471" y="28">Sent</text><text x="622" y="28">Replies</text><text x="773" y="28">Approved</text>
+    </g>
+    <g font-family="Segoe UI, Arial" fill="#202938" font-size="30" font-weight="700">
+      <text x="18" y="65">128</text><text x="169" y="65">94</text><text x="320" y="65">12</text>
+      <text x="471" y="65">68</text><text x="622" y="65">21</text><text x="773" y="65">7</text>
+    </g>
+    <rect y="124" width="540" height="360" rx="8" fill="#fff" stroke="#d7dee8"/>
+    <text x="20" y="158" font-family="Segoe UI, Arial" font-size="18" font-weight="700" fill="#202938">Recent Replies</text>
+    <g fill="#d7dee8"><rect x="20" y="184" width="500" height="1"/><rect x="20" y="246" width="500" height="1"/><rect x="20" y="308" width="500" height="1"/></g>
+    <g font-family="Segoe UI, Arial" font-size="14" fill="#202938">
+      <text x="20" y="222">approved</text><text x="132" y="222">alex@example.com</text><text x="330" y="222">Question</text>
+      <text x="20" y="284">new</text><text x="132" y="284">sam@example.com</text><text x="330" y="284">Follow up</text>
+    </g>
+    <rect x="568" y="124" width="360" height="360" rx="8" fill="#fff" stroke="#d7dee8"/>
+    <text x="588" y="158" font-family="Segoe UI, Arial" font-size="18" font-weight="700" fill="#202938">Preview Outreach</text>
+    <rect x="588" y="184" width="320" height="248" rx="8" fill="#0f172a"/>
+    <text x="608" y="220" font-family="Consolas, monospace" font-size="13" fill="#e5e7eb">To: alex@example.com</text>
+    <text x="608" y="250" font-family="Consolas, monospace" font-size="13" fill="#e5e7eb">Subject: Quick note</text>
+    <text x="608" y="300" font-family="Consolas, monospace" font-size="13" fill="#e5e7eb">Hi Alex,</text>
+  </g>
+</svg>

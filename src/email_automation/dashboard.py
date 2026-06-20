@@ -6,13 +6,18 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
+import base64
+import csv
+import io
 import json
 import secrets
 import webbrowser
 
+from .ai import draft_reply
 from .config import ConfigError, SmtpConfig, load_config
 from .contacts import EMAIL_RE, Contact, normalize_email, read_contacts
 from .dashboard_assets import DASHBOARD_HTML
+from .database import add_schedule, check_user, list_schedules, users_exist
 from .mailbox import build_message
 from .safety import (
     BLOCKED_REPLY_STATUSES,
@@ -42,6 +47,13 @@ REPLY_FIELDS = [
     "body",
 ]
 CONTACT_FIELDS = ["email", "first_name", "last_name", "company", "opt_in", "consent_source", "notes"]
+DOWNLOADS = {
+    "contacts": ("contacts.csv", "contacts"),
+    "sent": ("sent.csv", "sent_log"),
+    "replies": ("replies.csv", "replies"),
+    "responses": ("responses.csv", "responses"),
+    "suppression": ("suppression.csv", "suppression"),
+}
 
 
 @dataclass(frozen=True)
@@ -168,6 +180,9 @@ def dashboard_state(paths: DashboardPaths) -> dict[str, Any]:
         "replies": first_rows(list(reversed(replies))),
         "responses": first_rows(list(reversed(responses))),
         "suppression": first_rows(list(reversed(suppression))),
+        "queue": send_queue(paths),
+        "schedules": list_schedules(paths.root),
+        "users_enabled": users_exist(paths.root),
         "templates": {
             "outreach": read_text_if_exists(paths.outreach_template),
             "reply": read_text_if_exists(paths.reply_template),
@@ -204,6 +219,14 @@ def update_reply_status(paths: DashboardPaths, *, message_id: str, email: str, s
     return True
 
 
+def update_reply_statuses(paths: DashboardPaths, *, message_ids: list[str], status: str) -> int:
+    count = 0
+    for message_id in message_ids:
+        if update_reply_status(paths, message_id=message_id, email="", status=status):
+            count += 1
+    return count
+
+
 def save_template(paths: DashboardPaths, *, kind: str, content: str) -> Path:
     destinations = {
         "outreach": paths.outreach_template,
@@ -215,6 +238,31 @@ def save_template(paths: DashboardPaths, *, kind: str, content: str) -> Path:
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(content, encoding="utf-8")
     return destination
+
+
+def import_contacts(paths: DashboardPaths, csv_text: str, *, mode: str) -> int:
+    rows = list(csv.DictReader(io.StringIO(csv_text)))
+    if not rows:
+        return 0
+    if "email" not in (rows[0].keys()):
+        raise ValueError("Contacts CSV must include an email column.")
+    for row in rows:
+        email = (row.get("email") or "").strip()
+        if not EMAIL_RE.match(email):
+            raise ValueError(f"Invalid email address: {email}")
+
+    fieldnames = list(rows[0].keys())
+    for field in CONTACT_FIELDS:
+        if field not in fieldnames:
+            fieldnames.append(field)
+    if mode == "replace":
+        return write_rows(paths.contacts, fieldnames, rows)
+    if mode != "append":
+        raise ValueError("Import mode must be append or replace.")
+
+    existing = {normalize_email(row.get("email", "")) for row in read_rows(paths.contacts)}
+    new_rows = [row for row in rows if normalize_email(row.get("email", "")) not in existing]
+    return append_rows(paths.contacts, fieldnames, new_rows)
 
 
 def add_contact(paths: DashboardPaths, payload: dict[str, Any]) -> bool:
@@ -242,6 +290,46 @@ def add_contact(paths: DashboardPaths, payload: dict[str, Any]) -> bool:
     }
     append_rows(paths.contacts, fieldnames, [row])
     return True
+
+
+def send_queue(paths: DashboardPaths, limit: int = 200) -> list[dict[str, str]]:
+    suppressed = read_suppression(paths.suppression)
+    already_sent = sent_successful_recipients(paths.sent_log)
+    try:
+        contacts = read_contacts(paths.contacts, blocked_emails=suppressed)
+    except (FileNotFoundError, ValueError):
+        return []
+    rows = []
+    for contact in contacts:
+        if normalize_email(contact.email) in already_sent:
+            continue
+        rows.append(
+            {
+                "email": contact.email,
+                "name": contact.display_name,
+                "company": contact.fields.get("company", ""),
+                "consent_source": contact.fields.get("consent_source", ""),
+            }
+        )
+    return rows[:limit]
+
+
+def draft_rows(paths: DashboardPaths, *, message_ids: list[str]) -> int:
+    rows = read_rows(paths.replies)
+    fieldnames = read_fieldnames(paths.replies) or REPLY_FIELDS
+    if "ai_draft" not in fieldnames:
+        fieldnames.append("ai_draft")
+    wanted = set(message_ids)
+    count = 0
+    for row in rows:
+        if wanted and row.get("message_id") not in wanted:
+            continue
+        if row.get("ai_draft"):
+            continue
+        row["ai_draft"] = draft_reply(row, paths.env)
+        count += 1
+    write_rows(paths.replies, fieldnames, rows)
+    return count
 
 
 def preview_text(message) -> str:
@@ -334,11 +422,12 @@ def build_reply_previews(paths: DashboardPaths, *, limit: int) -> list[str]:
             "sender_name": sender_name,
             "unsubscribe_text": unsubscribe_text,
         }
+        body = reply.get("ai_draft") or render_template(paths.reply_template, values)
         message = build_message(
             smtp,
             to_addr=reply["email"],
             subject=response_subject,
-            body=render_template(paths.reply_template, values),
+            body=body,
             in_reply_to=original_message_id or None,
             references=original_message_id or None,
         )
@@ -370,6 +459,19 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def send_csv_file(self, path: Path, filename: str) -> None:
+        if not path.exists():
+            self.send_json({"error": "File not found."}, HTTPStatus.NOT_FOUND)
+            return
+        body = path.read_bytes()
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", "text/csv; charset=utf-8")
+        self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
     def read_json(self) -> dict[str, Any]:
         length = int(self.headers.get("Content-Length", "0") or "0")
         if length == 0:
@@ -383,7 +485,29 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if "token=" in parsed.query:
             query_token = parsed.query.split("token=", 1)[1].split("&", 1)[0]
         header_token = self.headers.get("X-Dashboard-Token", "")
-        return secrets.compare_digest(header_token or query_token, self.server.token)
+        return self.is_user_authorized() and secrets.compare_digest(header_token or query_token, self.server.token)
+
+    def is_user_authorized(self) -> bool:
+        if not users_exist(self.server.paths.root):
+            return True
+        header = self.headers.get("Authorization", "")
+        if not header.startswith("Basic "):
+            return False
+        try:
+            decoded = base64.b64decode(header.split(" ", 1)[1]).decode("utf-8")
+            username, password = decoded.split(":", 1)
+        except (ValueError, UnicodeDecodeError):
+            return False
+        return check_user(self.server.paths.root, username, password)
+
+    def require_user_authorized(self) -> bool:
+        if self.is_user_authorized():
+            return True
+        self.send_response(HTTPStatus.UNAUTHORIZED)
+        self.send_header("WWW-Authenticate", 'Basic realm="Auto Response Email"')
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+        return False
 
     def require_authorized(self) -> bool:
         if self.is_authorized():
@@ -394,6 +518,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         if parsed.path == "/":
+            if not self.require_user_authorized():
+                return
             html = DASHBOARD_HTML.replace("__TOKEN__", self.server.token).encode("utf-8")
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -401,6 +527,17 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(html)
+            return
+
+        if parsed.path.startswith("/download/"):
+            if not self.require_authorized():
+                return
+            key = parsed.path.rsplit("/", 1)[1]
+            if key not in DOWNLOADS:
+                self.send_json({"error": "Not found."}, HTTPStatus.NOT_FOUND)
+                return
+            filename, attr = DOWNLOADS[key]
+            self.send_csv_file(getattr(self.server.paths, attr), filename)
             return
 
         if not parsed.path.startswith("/api/"):
@@ -442,6 +579,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 raise ValueError("Reply row not found.")
             return {"ok": True}
 
+        if path == "/api/replies/statuses":
+            count = update_reply_statuses(
+                paths,
+                message_ids=[str(item) for item in payload.get("message_ids", [])],
+                status=str(payload.get("status", "")),
+            )
+            return {"ok": True, "updated": count}
+
         if path == "/api/suppression":
             email = str(payload.get("email", "")).strip()
             if not EMAIL_RE.match(email):
@@ -459,6 +604,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
             add_contact(paths, payload)
             return {"ok": True}
 
+        if path == "/api/contacts/import":
+            count = import_contacts(
+                paths,
+                str(payload.get("csv", "")),
+                mode=str(payload.get("mode", "append")),
+            )
+            return {"ok": True, "imported": count}
+
         if path == "/api/templates":
             destination = save_template(
                 paths,
@@ -466,6 +619,21 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 content=str(payload.get("content", "")),
             )
             return {"ok": True, "path": str(destination)}
+
+        if path == "/api/drafts":
+            count = draft_rows(paths, message_ids=[str(item) for item in payload.get("message_ids", [])])
+            return {"ok": True, "drafted": count}
+
+        if path == "/api/schedules":
+            schedule_id = add_schedule(
+                paths.root,
+                name=str(payload.get("name", "")) or "Scheduled command",
+                command=str(payload.get("command", "")).split(" ", 1)[0],
+                args=str(payload.get("command", "")).split(),
+                run_at=str(payload.get("run_at", "")),
+                interval_minutes=int(payload.get("interval_minutes", 0) or 0),
+            )
+            return {"ok": True, "id": schedule_id}
 
         if path == "/api/preview/outreach":
             limit = int(payload.get("limit", 1) or 1)

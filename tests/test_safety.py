@@ -10,7 +10,7 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from email_automation.safety import append_suppression, message_requests_unsubscribe, read_suppression
+from email_automation.safety import append_suppression, bounced_addresses, is_bounce, message_requests_unsubscribe, read_suppression
 
 
 class SafetyTests(unittest.TestCase):
@@ -29,3 +29,9 @@ class SafetyTests(unittest.TestCase):
             self.assertEqual(first, 1)
             self.assertEqual(second, 0)
             self.assertEqual(read_suppression(path), {"alex@example.com"})
+
+    def test_detects_bounces(self) -> None:
+        body = "Delivery has failed for person@example.com"
+
+        self.assertTrue(is_bounce("mailer-daemon@example.com", "Undeliverable", body))
+        self.assertEqual(bounced_addresses(body), ["person@example.com"])

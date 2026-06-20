@@ -8,8 +8,11 @@ Auto Response Email is a local, CSV-driven command-line tool for consent-first o
 - prepare response drafts from collected replies
 - require explicit review and consent confirmations before real sending
 - keep CSV logs for auditing and deduplication
+- use a local dashboard for review, imports, exports, queue previews, schedules, and drafts
 
 It is intentionally conservative. Dry runs are the default, outreach sends are capped at 25 messages per run unless you override the limit, and real sends require confirmation flags.
+
+![Dashboard preview](docs/assets/dashboard-preview.svg)
 
 ## Install
 
@@ -37,6 +40,12 @@ email-auto dashboard
 ```
 
 Open the printed local URL to review contacts, replies, templates, suppression lists, and previews.
+
+Add a local dashboard user when you want Basic Auth:
+
+```powershell
+email-auto user add admin
+```
 
 Preview outreach:
 
@@ -87,10 +96,15 @@ The dashboard is local-only by default at `127.0.0.1`. It provides:
 - setup health and campaign statistics
 - contact, sent, reply, and suppression views
 - contact entry with opt-in and consent-source fields
+- CSV import/export
+- send queue preview
 - reply approval controls
+- approve all filtered replies
+- optional AI reply draft generation
 - one-click suppression from replies
 - outreach and reply template editing
 - safe preview generation without sending mail
+- local schedules for CLI commands
 
 Start it with:
 
@@ -104,6 +118,12 @@ Use another port if needed:
 email-auto dashboard --port 8899
 ```
 
+Run due schedules once, useful from Task Scheduler or cron:
+
+```powershell
+email-auto schedule run
+```
+
 ## Safety Defaults
 
 - Contacts must have `opt_in=yes` unless you pass `--include-unverified`.
@@ -113,6 +133,7 @@ email-auto dashboard --port 8899
 - Actual outreach requires `--send --confirm-consent`.
 - Actual response sends require `--send --confirm-reviewed`.
 - New reply rows are not sent automatically; approve them in `data/replies.csv`.
+- AI drafts are drafts only. They are never sent without the normal reply confirmation flow.
 
 ## Documentation
 

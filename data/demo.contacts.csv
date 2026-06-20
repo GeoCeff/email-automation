@@ -1,0 +1,3 @@
+email,first_name,last_name,company,opt_in,consent_source,notes
+demo.alex@example.com,Alex,Rivera,Example Co,yes,Demo signup,Safe fake address
+demo.sam@example.com,Sam,Chen,Northstar Labs,yes,Demo import,Safe fake address

@@ -15,9 +15,12 @@ from email_automation.dashboard import (
     add_contact,
     build_outreach_previews,
     dashboard_state,
+    import_contacts,
     save_template,
+    update_reply_statuses,
     update_reply_status,
 )
+from email_automation.database import add_schedule, check_user, list_schedules, set_user
 from email_automation.safety import append_suppression
 
 
@@ -124,3 +127,31 @@ class DashboardTests(unittest.TestCase):
             state = dashboard_state(paths)
             self.assertEqual(state["stats"]["contacts"], 3)
             self.assertEqual(state["stats"]["eligible_contacts"], 3)
+
+    def test_import_contacts_and_batch_approve(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            paths = make_project(Path(temp_dir))
+
+            imported = import_contacts(
+                paths,
+                "email,first_name,opt_in\nnew@example.com,New,yes\n",
+                mode="append",
+            )
+            updated = update_reply_statuses(paths, message_ids=["m1"], status="approved")
+
+            self.assertEqual(imported, 1)
+            self.assertEqual(updated, 1)
+            state = dashboard_state(paths)
+            self.assertEqual(state["stats"]["contacts"], 3)
+            self.assertEqual(state["stats"]["approved_replies"], 1)
+
+    def test_users_and_schedules_use_sqlite(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+
+            set_user(root, "admin", "secret")
+            schedule_id = add_schedule(root, "Collect", "collect", ["collect", "--since-days", "1"], "2099-01-01T00:00:00+00:00")
+
+            self.assertTrue(check_user(root, "admin", "secret"))
+            self.assertEqual(schedule_id, 1)
+            self.assertEqual(list_schedules(root)[0]["name"], "Collect")

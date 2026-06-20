@@ -188,6 +188,20 @@ DASHBOARD_HTML = """<!doctype html>
       cursor: pointer;
     }
 
+    a.button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 36px;
+      padding: 7px 11px;
+      border-radius: 7px;
+      border: 1px solid var(--line);
+      background: #ffffff;
+      color: var(--ink);
+      font-weight: 700;
+      text-decoration: none;
+    }
+
     button.primary {
       color: #ffffff;
       background: var(--blue);
@@ -358,14 +372,17 @@ DASHBOARD_HTML = """<!doctype html>
     const token = window.DASHBOARD_TOKEN;
     const tabs = [
       ["overview", "Overview"],
+      ["queue", "Queue"],
       ["contacts", "Contacts"],
       ["replies", "Replies"],
       ["sent", "Sent"],
       ["templates", "Templates"],
-      ["suppression", "Suppression"]
+      ["suppression", "Suppression"],
+      ["schedules", "Schedules"]
     ];
     let state = null;
     let currentTab = "overview";
+    const search = {};
 
     const $ = (selector) => document.querySelector(selector);
     const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
@@ -445,6 +462,29 @@ DASHBOARD_HTML = """<!doctype html>
       }</tbody></table>`;
     }
 
+    function downloadLink(kind) {
+      return `<a class="button" href="/download/${kind}?token=${encodeURIComponent(token)}">Download CSV</a>`;
+    }
+
+    function searchInput(tab) {
+      return `<input data-search="${tab}" placeholder="Search" value="${escapeHtml(search[tab] || "")}">`;
+    }
+
+    function wireSearch() {
+      document.querySelectorAll("[data-search]").forEach((input) => {
+        input.addEventListener("input", () => {
+          search[input.dataset.search] = input.value;
+          render();
+        });
+      });
+    }
+
+    function filtered(rows, tab) {
+      const term = String(search[tab] || "").toLowerCase().trim();
+      if (!term) return rows;
+      return rows.filter((row) => JSON.stringify(row).toLowerCase().includes(term));
+    }
+
     function renderOverview() {
       const s = state.stats;
       $("#view").innerHTML = `
@@ -481,11 +521,30 @@ DASHBOARD_HTML = """<!doctype html>
       $("#overview-preview").addEventListener("click", previewOutreach);
     }
 
+    function renderQueue() {
+      const rows = filtered(state.queue, "queue");
+      $("#view").innerHTML = `
+        <div class="toolbar">
+          <h2>Send Queue</h2>
+          <div class="actions">${searchInput("queue")}</div>
+        </div>
+        <div class="panel">
+          ${table(rows, [
+            { label: "Email", render: (row) => escapeHtml(row.email) },
+            { label: "Name", render: (row) => escapeHtml(row.name) },
+            { label: "Company", render: (row) => escapeHtml(row.company) },
+            { label: "Consent", render: (row) => escapeHtml(row.consent_source) }
+          ], "No eligible queued recipients.")}
+        </div>`;
+      wireSearch();
+    }
+
     function renderContacts() {
+      const rows = filtered(state.contacts, "contacts");
       $("#view").innerHTML = `
         <div class="toolbar">
           <h2>Contacts</h2>
-          <small>${state.contacts.length} row(s), suppressed addresses skipped by sends</small>
+          <div class="actions">${searchInput("contacts")}${downloadLink("contacts")}</div>
         </div>
         <div class="panel">
           <div class="panel-body">
@@ -499,8 +558,13 @@ DASHBOARD_HTML = """<!doctype html>
               <label>Notes <input id="contact-notes"></label>
               <button id="contact-add" class="primary" type="button">Add Contact</button>
             </div>
+            <div class="form-grid" style="margin-top: 12px;">
+              <label>Import CSV <input id="contacts-import-file" type="file" accept=".csv,text/csv"></label>
+              <label>Mode <select id="contacts-import-mode"><option value="append">append new</option><option value="replace">replace file</option></select></label>
+              <button id="contacts-import" type="button">Import Contacts</button>
+            </div>
           </div>
-          ${table(state.contacts, [
+          ${table(rows, [
             { label: "Email", render: (row) => escapeHtml(row.email) },
             { label: "Name", render: (row) => escapeHtml(row.name) },
             { label: "Company", render: (row) => escapeHtml(row.company) },
@@ -510,26 +574,33 @@ DASHBOARD_HTML = """<!doctype html>
           ], "No contacts CSV found. Run email-auto init.")}
         </div>`;
       $("#contact-add").addEventListener("click", addContact);
+      $("#contacts-import").addEventListener("click", importContacts);
+      wireSearch();
     }
 
     function renderReplies() {
+      const rows = filtered(state.replies, "replies");
       $("#view").innerHTML = `
         <div class="toolbar">
           <h2>Replies</h2>
           <div class="actions">
+            ${searchInput("replies")}
+            ${downloadLink("replies")}
+            <button id="approve-filtered" type="button">Approve Filtered</button>
+            <button id="draft-filtered" type="button">Draft Filtered</button>
             <button id="preview-reply" type="button">Preview Response</button>
           </div>
         </div>
         <div class="panel">
-          ${table(state.replies, [
-            { label: "Status", render: (row, index) => `<select data-reply-status="${index}">
+          ${table(rows, [
+            { label: "Status", render: (row) => `<select data-reply-status data-message-id="${escapeHtml(row.message_id)}" data-email="${escapeHtml(row.email)}">
               ${["new", "approved", "ready", "skip", "closed"].map((status) => `<option value="${status}" ${status === (row.status || "new") ? "selected" : ""}>${status}</option>`).join("")}
             </select>` },
             { label: "Email", render: (row) => escapeHtml(row.email) },
             { label: "Category", render: (row) => statusBadge(row.category || "reply") },
             { label: "Subject", render: (row) => escapeHtml(row.subject) },
-            { label: "Preview", render: (row) => escapeHtml(row.body_preview || row.body || "") },
-            { label: "Action", render: (row, index) => `<button type="button" data-suppress-reply="${index}">Suppress</button>` }
+            { label: "Preview", render: (row) => escapeHtml(row.ai_draft || row.body_preview || row.body || "") },
+            { label: "Action", render: (row) => `<button type="button" data-suppress-email="${escapeHtml(row.email)}" data-message-id="${escapeHtml(row.message_id)}">Suppress</button>` }
           ], "No replies collected yet.")}
         </div>
         <div class="panel">
@@ -537,19 +608,23 @@ DASHBOARD_HTML = """<!doctype html>
           <div class="panel-body"><div id="reply-preview-output" class="preview"></div></div>
         </div>`;
       document.querySelectorAll("[data-reply-status]").forEach((select) => {
-        select.addEventListener("change", () => updateReplyStatus(Number(select.dataset.replyStatus), select.value));
+        select.addEventListener("change", () => updateReplyStatus(select.dataset.messageId, select.dataset.email, select.value));
       });
-      document.querySelectorAll("[data-suppress-reply]").forEach((button) => {
-        button.addEventListener("click", () => suppressReply(Number(button.dataset.suppressReply)));
+      document.querySelectorAll("[data-suppress-email]").forEach((button) => {
+        button.addEventListener("click", () => suppressReply(button.dataset.suppressEmail, button.dataset.messageId));
       });
+      $("#approve-filtered").addEventListener("click", () => approveFiltered(rows));
+      $("#draft-filtered").addEventListener("click", () => draftFiltered(rows));
       $("#preview-reply").addEventListener("click", previewReply);
+      wireSearch();
     }
 
     function renderSent() {
+      const rows = filtered(state.sent, "sent");
       $("#view").innerHTML = `
-        <div class="toolbar"><h2>Sent Log</h2><small>${state.sent.length} row(s)</small></div>
+        <div class="toolbar"><h2>Sent Log</h2><div class="actions">${searchInput("sent")}${downloadLink("sent")}</div></div>
         <div class="panel">
-          ${table(state.sent, [
+          ${table(rows, [
             { label: "Status", render: (row) => statusBadge(row.status) },
             { label: "Email", render: (row) => escapeHtml(row.email) },
             { label: "Subject", render: (row) => escapeHtml(row.subject) },
@@ -557,6 +632,7 @@ DASHBOARD_HTML = """<!doctype html>
             { label: "Error", render: (row) => escapeHtml(row.error) }
           ], "No sends logged yet.")}
         </div>`;
+      wireSearch();
     }
 
     function renderTemplates() {
@@ -576,8 +652,9 @@ DASHBOARD_HTML = """<!doctype html>
     }
 
     function renderSuppression() {
+      const rows = filtered(state.suppression, "suppression");
       $("#view").innerHTML = `
-        <div class="toolbar"><h2>Suppression List</h2></div>
+        <div class="toolbar"><h2>Suppression List</h2><div class="actions">${searchInput("suppression")}${downloadLink("suppression")}</div></div>
         <div class="panel">
           <div class="panel-body">
             <div class="form-grid">
@@ -587,7 +664,7 @@ DASHBOARD_HTML = """<!doctype html>
               <button id="suppress-add" class="danger" type="button">Suppress</button>
             </div>
           </div>
-          ${table(state.suppression, [
+          ${table(rows, [
             { label: "Email", render: (row) => escapeHtml(row.email) },
             { label: "Reason", render: (row) => escapeHtml(row.reason) },
             { label: "Source", render: (row) => escapeHtml(row.source) },
@@ -596,6 +673,33 @@ DASHBOARD_HTML = """<!doctype html>
           ], "No suppressed addresses.")}
         </div>`;
       $("#suppress-add").addEventListener("click", suppressManual);
+      wireSearch();
+    }
+
+    function renderSchedules() {
+      const rows = filtered(state.schedules, "schedules");
+      $("#view").innerHTML = `
+        <div class="toolbar"><h2>Schedules</h2><div class="actions">${searchInput("schedules")}</div></div>
+        <div class="panel">
+          <div class="panel-body">
+            <div class="form-grid">
+              <label>Name <input id="schedule-name" value="Daily collect"></label>
+              <label>Run at <input id="schedule-run-at" type="datetime-local"></label>
+              <label>Interval minutes <input id="schedule-interval" type="number" min="0" value="0"></label>
+              <label>Command <input id="schedule-command" value="collect --since-days 1"></label>
+              <button id="schedule-add" class="primary" type="button">Add Schedule</button>
+            </div>
+          </div>
+          ${table(rows, [
+            { label: "Name", render: (row) => escapeHtml(row.name) },
+            { label: "Run At", render: (row) => escapeHtml(row.run_at) },
+            { label: "Every Min", render: (row) => escapeHtml(row.interval_minutes) },
+            { label: "Enabled", render: (row) => statusBadge(row.enabled === 1 ? "ready" : "closed") },
+            { label: "Command", render: (row) => escapeHtml(JSON.parse(row.args_json || "[]").join(" ")) }
+          ], "No schedules.")}
+        </div>`;
+      $("#schedule-add").addEventListener("click", addSchedule);
+      wireSearch();
     }
 
     function render() {
@@ -606,28 +710,47 @@ DASHBOARD_HTML = """<!doctype html>
         replies: renderReplies,
         sent: renderSent,
         templates: renderTemplates,
-        suppression: renderSuppression
+        suppression: renderSuppression,
+        schedules: renderSchedules
       };
       renderers[currentTab]();
     }
 
-    async function updateReplyStatus(index, status) {
-      const row = state.replies[index];
+    async function updateReplyStatus(messageId, email, status) {
       await api("/api/replies/status", {
         method: "POST",
-        body: JSON.stringify({ message_id: row.message_id, email: row.email, status })
+        body: JSON.stringify({ message_id: messageId, email, status })
       });
       toast("Reply status updated");
       await loadState();
     }
 
-    async function suppressReply(index) {
-      const row = state.replies[index];
+    async function suppressReply(email, messageId) {
       await api("/api/suppression", {
         method: "POST",
-        body: JSON.stringify({ email: row.email, reason: "manual", notes: `Suppressed from reply ${row.message_id || ""}` })
+        body: JSON.stringify({ email, reason: "manual", notes: `Suppressed from reply ${messageId || ""}` })
       });
       toast("Address suppressed");
+      await loadState();
+    }
+
+    async function approveFiltered(rows) {
+      const message_ids = rows.map((row) => row.message_id).filter(Boolean);
+      await api("/api/replies/statuses", {
+        method: "POST",
+        body: JSON.stringify({ message_ids, status: "approved" })
+      });
+      toast(`Approved ${message_ids.length} filtered replies`);
+      await loadState();
+    }
+
+    async function draftFiltered(rows) {
+      const message_ids = rows.map((row) => row.message_id).filter(Boolean);
+      const payload = await api("/api/drafts", {
+        method: "POST",
+        body: JSON.stringify({ message_ids })
+      });
+      toast(`Drafted ${payload.drafted} replies`);
       await loadState();
     }
 
@@ -658,6 +781,41 @@ DASHBOARD_HTML = """<!doctype html>
         })
       });
       toast("Contact added");
+      await loadState();
+    }
+
+    async function importContacts() {
+      const file = $("#contacts-import-file").files[0];
+      if (!file) {
+        toast("Choose a CSV file first");
+        return;
+      }
+      const csv = await file.text();
+      const payload = await api("/api/contacts/import", {
+        method: "POST",
+        body: JSON.stringify({ csv, mode: $("#contacts-import-mode").value })
+      });
+      toast(`Imported ${payload.imported} contacts`);
+      await loadState();
+    }
+
+    async function addSchedule() {
+      const localValue = $("#schedule-run-at").value;
+      if (!localValue) {
+        toast("Choose a run time");
+        return;
+      }
+      const runAt = new Date(localValue).toISOString();
+      await api("/api/schedules", {
+        method: "POST",
+        body: JSON.stringify({
+          name: $("#schedule-name").value,
+          run_at: runAt,
+          interval_minutes: Number($("#schedule-interval").value || 0),
+          command: $("#schedule-command").value
+        })
+      });
+      toast("Schedule added");
       await loadState();
     }
 

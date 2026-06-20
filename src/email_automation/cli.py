@@ -5,21 +5,28 @@ from email.message import EmailMessage
 from pathlib import Path
 from typing import TypeVar
 import argparse
+import getpass
+import json
+import subprocess
 import sys
 
+from .ai import draft_reply
 from .config import ConfigError, load_config
 from .contacts import EMAIL_RE, normalize_email, read_contacts
+from .database import add_schedule, due_schedules, list_schedules, mark_schedule_run, set_user
 from .defaults import DEFAULT_FILES
 from .mailbox import build_message, collect_incoming, send_messages
 from .safety import (
     APPROVED_REPLY_STATUSES,
     BLOCKED_REPLY_STATUSES,
     append_suppression,
+    bounced_addresses,
+    is_bounce,
     message_requests_unsubscribe,
     read_suppression,
     sent_successful_recipients,
 )
-from .store import append_rows, read_rows, read_values
+from .store import append_rows, read_fieldnames, read_rows, read_values, write_rows
 from .templates import render_template, render_text, template_file_fields, template_fields
 
 
@@ -50,6 +57,7 @@ RESPONSE_FIELDS = [
     "reply_status",
     "error",
 ]
+AI_DRAFT_FIELD = "ai_draft"
 
 
 def non_negative_int(value: str) -> int:
@@ -177,6 +185,7 @@ def command_collect(args: argparse.Namespace) -> int:
 
     rows: list[dict[str, str]] = []
     unsubscribe_emails: list[str] = []
+    bounce_emails: list[str] = []
     for message in incoming:
         if not message.sender_email:
             continue
@@ -189,9 +198,12 @@ def command_collect(args: argparse.Namespace) -> int:
             if not any(sent_id in reply_headers for sent_id in sent_message_ids):
                 continue
 
+        bounced = is_bounce(message.sender_email, message.subject, message.body)
         requested_unsubscribe = message_requests_unsubscribe(message.body)
-        status = "suppressed" if requested_unsubscribe else "new"
-        category = "unsubscribe" if requested_unsubscribe else "reply"
+        status = "suppressed" if requested_unsubscribe or bounced else "new"
+        category = "bounce" if bounced else "unsubscribe" if requested_unsubscribe else "reply"
+        if bounced:
+            bounce_emails.extend(bounced_addresses(message.body))
         if requested_unsubscribe:
             unsubscribe_emails.append(message.sender_email)
 
@@ -222,10 +234,39 @@ def command_collect(args: argparse.Namespace) -> int:
             source="collect",
             notes="Detected unsubscribe language in collected reply.",
         )
+    if args.suppress_bounces and bounce_emails:
+        suppressed_count += append_suppression(
+            args.suppression_list,
+            bounce_emails,
+            reason="bounce",
+            source="collect",
+            notes="Detected delivery failure reply.",
+        )
 
     print(f"Collected {count} new reply/replies into {args.out}.")
     if suppressed_count:
         print(f"Added {suppressed_count} address(es) to {args.suppression_list}.")
+    return 0
+
+
+def command_draft(args: argparse.Namespace) -> int:
+    rows = read_rows(args.replies)
+    fieldnames = read_fieldnames(args.replies) or REPLY_FIELDS
+    if AI_DRAFT_FIELD not in fieldnames:
+        fieldnames.append(AI_DRAFT_FIELD)
+
+    count = 0
+    for row in rows:
+        status = (row.get("status") or "new").lower()
+        if status in BLOCKED_REPLY_STATUSES or row.get(AI_DRAFT_FIELD):
+            continue
+        if args.limit and count >= args.limit:
+            break
+        row[AI_DRAFT_FIELD] = draft_reply(row, args.env)
+        count += 1
+
+    write_rows(args.replies, fieldnames, rows)
+    print(f"Drafted {count} reply/replies into {args.replies}.")
     return 0
 
 
@@ -269,7 +310,7 @@ def command_reply(args: argparse.Namespace) -> int:
             "sender_name": config.sender_name,
             "unsubscribe_text": config.unsubscribe_text,
         }
-        body = render_template(args.template, values)
+        body = reply.get(AI_DRAFT_FIELD) or render_template(args.template, values)
         message = build_message(
             config.smtp,
             to_addr=reply["email"],
@@ -333,6 +374,11 @@ def command_doctor(args: argparse.Namespace) -> int:
     if config:
         print(f"SMTP: {config.smtp.username} via {config.smtp.host}:{config.smtp.port}")
         print(f"IMAP: {config.imap.username} via {config.imap.host}:{config.imap.port}")
+        host_text = f"{config.smtp.host} {config.imap.host}".lower()
+        if "gmail" in host_text:
+            print("Hint: Gmail usually needs IMAP enabled and an app password.")
+        if "outlook" in host_text or "office365" in host_text:
+            print("Hint: Microsoft 365 may require SMTP AUTH to be enabled by an admin.")
         if config.smtp.password == "replace-me" or config.imap.password == "replace-me":
             issues.append("Mailbox password still looks like the example value.")
         if config.smtp.use_tls and config.smtp.starttls:
@@ -364,6 +410,45 @@ def command_doctor(args: argparse.Namespace) -> int:
 
     print()
     print("Doctor passed.")
+    return 0
+
+
+def command_user(args: argparse.Namespace) -> int:
+    password = args.password or getpass.getpass("Dashboard password: ")
+    set_user(args.root, args.username, password)
+    print(f"Dashboard user saved: {args.username}")
+    return 0
+
+
+def command_schedule_add(args: argparse.Namespace) -> int:
+    if not args.command:
+        raise ValueError("A scheduled command is required.")
+    schedule_id = add_schedule(args.root, args.name, args.command[0], args.command, args.run_at, args.interval_minutes)
+    print(f"Schedule added: {schedule_id}")
+    return 0
+
+
+def command_schedule_list(args: argparse.Namespace) -> int:
+    rows = list_schedules(args.root)
+    if not rows:
+        print("No schedules.")
+        return 0
+    for row in rows:
+        print(f"{row['id']}: {row['name']} {row['run_at']} enabled={row['enabled']} command={' '.join(json.loads(row['args_json']))}")
+    return 0
+
+
+def command_schedule_run(args: argparse.Namespace) -> int:
+    rows = due_schedules(args.root)
+    if not rows:
+        print("No due schedules.")
+        return 0
+    for row in rows:
+        command = json.loads(row["args_json"])
+        result = subprocess.run([sys.executable, "-m", "email_automation.cli", *command], cwd=args.root, check=False)
+        if result.returncode == 0:
+            mark_schedule_run(args.root, int(row["id"]))
+        print(f"{row['id']}: exit {result.returncode}")
     return 0
 
 
@@ -414,7 +499,13 @@ def build_parser() -> argparse.ArgumentParser:
     collect.add_argument("--suppression-list", type=Path, default=Path("data/suppression.csv"))
     collect.add_argument("--all-incoming", action="store_true")
     collect.add_argument("--suppress-unsubscribes", action=argparse.BooleanOptionalAction, default=True)
+    collect.add_argument("--suppress-bounces", action=argparse.BooleanOptionalAction, default=True)
     collect.set_defaults(func=command_collect)
+
+    draft = subparsers.add_parser("draft", help="Generate AI or fallback reply drafts into replies.csv.")
+    draft.add_argument("--replies", type=Path, default=Path("data/replies.csv"))
+    draft.add_argument("--limit", type=non_negative_int, default=0, help="Max drafts. Use 0 for no limit.")
+    draft.set_defaults(func=command_draft)
 
     reply = subparsers.add_parser("reply", help="Reply to collected messages.")
     reply.add_argument("--replies", type=Path, default=Path("data/replies.csv"))
@@ -450,6 +541,30 @@ def build_parser() -> argparse.ArgumentParser:
     dashboard.add_argument("--port", type=int, default=8765)
     dashboard.add_argument("--open", action="store_true", help="Open the dashboard in your default browser.")
     dashboard.set_defaults(func=command_dashboard)
+
+    user = subparsers.add_parser("user", help="Manage local dashboard users.")
+    user_sub = user.add_subparsers(dest="user_command", required=True)
+    user_add = user_sub.add_parser("add", help="Add or update a dashboard user.")
+    user_add.add_argument("username")
+    user_add.add_argument("--root", type=Path, default=Path("."))
+    user_add.add_argument("--password")
+    user_add.set_defaults(func=command_user)
+
+    schedule = subparsers.add_parser("schedule", help="Manage local scheduled CLI commands.")
+    schedule_sub = schedule.add_subparsers(dest="schedule_command", required=True)
+    schedule_add = schedule_sub.add_parser("add", help="Add a schedule.")
+    schedule_add.add_argument("name")
+    schedule_add.add_argument("run_at", help="ISO datetime, for example 2026-06-20T09:00:00+08:00")
+    schedule_add.add_argument("--root", type=Path, default=Path("."))
+    schedule_add.add_argument("--interval-minutes", type=non_negative_int, default=0)
+    schedule_add.add_argument("command", nargs=argparse.REMAINDER, help="CLI command, for example collect --since-days 1")
+    schedule_add.set_defaults(func=command_schedule_add)
+    schedule_list = schedule_sub.add_parser("list", help="List schedules.")
+    schedule_list.add_argument("--root", type=Path, default=Path("."))
+    schedule_list.set_defaults(func=command_schedule_list)
+    schedule_run = schedule_sub.add_parser("run", help="Run due schedules once.")
+    schedule_run.add_argument("--root", type=Path, default=Path("."))
+    schedule_run.set_defaults(func=command_schedule_run)
     return parser
 
 
