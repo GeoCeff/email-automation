@@ -26,6 +26,12 @@ dev = [
 [project.scripts]
 email-auto = "email_automation.cli:main"
 
+[project.urls]
+Repository = "https://github.com/GeoCeff/email-automation"
+Issues = "https://github.com/GeoCeff/email-automation/issues"
+Changelog = "https://github.com/GeoCeff/email-automation/blob/main/CHANGELOG.md"
+Documentation = "https://github.com/GeoCeff/email-automation#readme"
+
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"

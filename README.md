@@ -1,5 +1,9 @@
 # Auto Response Email
 
+[![tests](https://github.com/GeoCeff/email-automation/actions/workflows/tests.yml/badge.svg)](https://github.com/GeoCeff/email-automation/actions/workflows/tests.yml)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![python: 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab.svg)](pyproject.toml)
+
 Auto Response Email is a local, CSV-driven command-line tool for consent-first outreach:
 
 - send personalized messages through SMTP
@@ -141,7 +145,10 @@ email-auto schedule run
 - [Dashboard guide](docs/DASHBOARD.md)
 - [Compliance checklist](docs/COMPLIANCE.md)
 - [Provider setup notes](docs/PROVIDERS.md)
+- [FAQ](docs/FAQ.md)
+- [Roadmap](docs/ROADMAP.md)
 - [Security policy](SECURITY.md)
+- [Support](SUPPORT.md)
 
 ## Development
 
