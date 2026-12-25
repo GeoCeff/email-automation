@@ -54,12 +54,16 @@ def read_contacts(
 
         contacts: list[Contact] = []
         seen: set[str] = set()
+        opted_out: set[str] = set()
         for row_number, row in enumerate(reader, start=2):
             email = (row.get("email") or "").strip()
             if not EMAIL_RE.match(email):
                 raise ValueError(f"Invalid email at row {row_number}: {email!r}")
 
-            normalized = email.lower()
+            normalized = normalize_email(email)
+            # Record opt-outs before deduplicating so a later "no" is never missed.
+            if (row.get("opt_in") or "").strip().lower() in OPT_OUT_VALUES:
+                opted_out.add(normalized)
             if normalized in seen:
                 continue
             seen.add(normalized)
@@ -73,4 +77,5 @@ def read_contacts(
                 continue
             contacts.append(contact)
 
-    return contacts
+    # An explicit opt-out on any row wins, even when require_opt_in is False.
+    return [contact for contact in contacts if normalize_email(contact.email) not in opted_out]

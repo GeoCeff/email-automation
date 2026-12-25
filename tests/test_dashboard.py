@@ -10,6 +10,7 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
+from email_automation.contacts import OPT_OUT_VALUES
 from email_automation.dashboard import (
     DashboardPaths,
     add_contact,
@@ -17,11 +18,13 @@ from email_automation.dashboard import (
     dashboard_state,
     import_contacts,
     save_template,
+    send_queue,
     update_reply_statuses,
     update_reply_status,
 )
 from email_automation.database import add_schedule, check_user, list_schedules, set_user
-from email_automation.safety import append_suppression
+from email_automation.safety import append_suppression, read_suppression
+from email_automation.store import read_rows
 
 
 def write_env(path: Path) -> None:
@@ -72,6 +75,14 @@ def make_project(root: Path) -> DashboardPaths:
     (root / "templates" / "outreach.txt").write_text("Hi {first_name} from {company}", encoding="utf-8")
     (root / "templates" / "reply.txt").write_text("Hi {name}, thanks", encoding="utf-8")
     return DashboardPaths.from_root(root)
+
+
+def queued_emails(paths: DashboardPaths) -> list[str]:
+    return [row["email"] for row in send_queue(paths)]
+
+
+def data_snapshot(paths: DashboardPaths) -> dict[str, bytes]:
+    return {path.name: path.read_bytes() for path in paths.contacts.parent.iterdir()}
 
 
 class DashboardTests(unittest.TestCase):
@@ -144,6 +155,177 @@ class DashboardTests(unittest.TestCase):
             state = dashboard_state(paths)
             self.assertEqual(state["stats"]["contacts"], 3)
             self.assertEqual(state["stats"]["approved_replies"], 1)
+
+    def test_import_append_suppresses_opted_out_duplicate(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            paths = make_project(Path(temp_dir))
+            contacts_before = read_rows(paths.contacts)
+            self.assertIn("alex@example.com", queued_emails(paths))
+
+            for attempt in ("first", "retry"):
+                with self.subTest(attempt=attempt):
+                    imported = import_contacts(paths, "email,opt_in\nALEX@example.com, No \n", mode="append")
+
+                    self.assertEqual(imported, 0)
+                    self.assertEqual(read_rows(paths.contacts), contacts_before)
+                    self.assertEqual([row["email"] for row in read_rows(paths.suppression)], ["alex@example.com"])
+                    self.assertEqual(queued_emails(paths), ["blocked@example.com"])
+
+            for mode in ("append", "replace"):
+                with self.subTest(opt_in_again=mode):
+                    import_contacts(paths, "email,opt_in\nalex@example.com,yes\n", mode=mode)
+
+                    self.assertEqual(read_suppression(paths.suppression), {"alex@example.com"})
+                    self.assertNotIn("alex@example.com", queued_emails(paths))
+
+    def test_import_replace_suppresses_opt_outs(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            paths = make_project(Path(temp_dir))
+            csv_text = "email,opt_in\nalex@example.com,yes\nalex@example.com,no\nkeep@example.com,yes\n"
+
+            for attempt in ("first", "retry"):
+                with self.subTest(attempt=attempt):
+                    imported = import_contacts(paths, csv_text, mode="replace")
+
+                    self.assertEqual(imported, 3)
+                    self.assertEqual(len(read_rows(paths.contacts)), 3)
+                    self.assertEqual([row["email"] for row in read_rows(paths.suppression)], ["alex@example.com"])
+                    self.assertEqual(queued_emails(paths), ["keep@example.com"])
+
+    def test_import_replace_keeps_opt_outs_from_replaced_contacts(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            paths = make_project(Path(temp_dir))
+            paths.contacts.write_text("email,opt_in\nalex@example.com,no\n", encoding="utf-8")
+
+            imported = import_contacts(
+                paths, "email,opt_in\nalex@example.com,yes\nkeep@example.com,yes\n", mode="replace"
+            )
+
+            self.assertEqual(imported, 2)
+            self.assertEqual(read_suppression(paths.suppression), {"alex@example.com"})
+            self.assertEqual(queued_emails(paths), ["keep@example.com"])
+
+    def test_import_suppresses_only_recognized_opt_outs(self) -> None:
+        opted_out = {f"user{index}@example.com": value for index, value in enumerate(sorted(OPT_OUT_VALUES))}
+        lines = ["email,opt_in", "blank@example.com,", "unknown@example.com,maybe", "yes@example.com,yes"]
+        lines.extend(f"{email},{value.upper()}" for email, value in opted_out.items())
+        for mode in ("append", "replace"):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as temp_dir:
+                paths = make_project(Path(temp_dir))
+
+                imported = import_contacts(paths, "\n".join(lines), mode=mode)
+
+                self.assertEqual(imported, len(lines) - 1)
+                self.assertEqual(read_suppression(paths.suppression), set(opted_out))
+
+    def test_invalid_import_changes_nothing(self) -> None:
+        opt_out = "email,opt_in,notes\nalex@example.com,no,\n"
+        cases = [
+            ("bad mode", opt_out, "merge"),
+            *[
+                (name, csv_text, mode)
+                for mode in ("append", "replace")
+                for name, csv_text in [
+                    ("bad email", opt_out + "not-an-email,yes,\n"),
+                    ("no email column", "name,opt_in\nAlex,no\n"),
+                    ("unencodable text", opt_out + "new@example.com,yes,\ud800\n"),
+                ]
+            ],
+        ]
+        for name, csv_text, mode in cases:
+            with self.subTest(name=name, mode=mode), tempfile.TemporaryDirectory() as temp_dir:
+                paths = make_project(Path(temp_dir))
+                before = data_snapshot(paths)
+
+                with self.assertRaises(ValueError):
+                    import_contacts(paths, csv_text, mode=mode)
+
+                self.assertEqual(data_snapshot(paths), before)
+                self.assertFalse(paths.suppression.exists())
+
+    def test_import_append_keeps_existing_column_order(self) -> None:
+        default = "email,first_name,last_name,company,opt_in,consent_source\n"
+        custom = "email,opt_in,company,region\n"
+        cases = [
+            # (name, existing header, import, expected non-blank fields, eligible)
+            (
+                "reordered company",
+                default,
+                "email,opt_in,first_name,last_name,company\nnew@example.com,,New,Person,yes\n",
+                {"first_name": "New", "last_name": "Person", "company": "yes"},
+                False,
+            ),
+            (
+                "reordered name",
+                default,
+                "email,company,last_name,opt_in,first_name\nnew@example.com,Co,Person,maybe,yes\n",
+                {"company": "Co", "last_name": "Person", "opt_in": "maybe", "first_name": "yes"},
+                False,
+            ),
+            ("subset", custom, "email,company\nnew@example.com,yes\n", {"company": "yes"}, False),
+            (
+                "opted in",
+                custom,
+                "region,company,opt_in,email\nNorth,no, YES ,new@example.com\n",
+                {"region": "North", "company": "no", "opt_in": " YES "},
+                True,
+            ),
+            (
+                "opted out",
+                custom,
+                "company,opt_in,email\nyes,no,new@example.com\n",
+                {"company": "yes", "opt_in": "no"},
+                False,
+            ),
+        ]
+        for name, header, csv_text, expected, eligible in cases:
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as temp_dir:
+                paths = make_project(Path(temp_dir))
+                paths.contacts.write_text(header, encoding="utf-8")
+                before = paths.contacts.read_bytes()
+
+                self.assertEqual(import_contacts(paths, csv_text, mode="append"), 1)
+
+                blank = dict.fromkeys(header.strip().split(","), "")
+                self.assertTrue(paths.contacts.read_bytes().startswith(before))
+                self.assertEqual(read_rows(paths.contacts), [{**blank, "email": "new@example.com", **expected}])
+                self.assertEqual(queued_emails(paths), ["new@example.com"] if eligible else [])
+                self.assertEqual(
+                    read_suppression(paths.suppression), {"new@example.com"} if name == "opted out" else set()
+                )
+
+    def test_import_rejects_unsafe_columns_without_changes(self) -> None:
+        opt_out = "email,opt_in\nalex@example.com,no\n"
+        cases = [
+            # (name, existing contacts or None for the default, import, mode, error)
+            *[
+                (name, None, csv_text, mode, error)
+                for mode in ("append", "replace")
+                for name, csv_text, error in [
+                    ("duplicate header", "email,opt_in,opt_in\nalex@example.com,no,yes\n", "repeats column"),
+                    ("blank header", "email, ,opt_in\nalex@example.com,x,no\n", "blank column"),
+                    ("short row", "email,opt_in,company\nalex@example.com,no,Co\nnew@example.com,yes\n", "line 3 has 2"),
+                    ("long row", opt_out + "new@example.com,yes,Co\n", "line 3 has 3"),
+                    ("open quote", opt_out + '"new@example.com,yes\n', "malformed"),
+                ]
+            ],
+            ("unknown column", None, "email,opt_in,region\nalex@example.com,no,North\n", "append", "region"),
+            ("existing duplicate", "email,opt_in,opt_in\n", opt_out, "append", "Existing.*repeats column"),
+            ("existing blank", "email,,opt_in\n", opt_out, "append", "Existing.*blank column"),
+            ("existing blank line", "\nemail,opt_in\n", opt_out, "append", "Existing.*blank column"),
+            ("existing without email", "name,opt_in\n", opt_out, "append", "Existing.*email column"),
+        ]
+        for name, existing, csv_text, mode, error in cases:
+            with self.subTest(name=name, mode=mode), tempfile.TemporaryDirectory() as temp_dir:
+                paths = make_project(Path(temp_dir))
+                if existing is not None:
+                    paths.contacts.write_text(existing, encoding="utf-8")
+                before = data_snapshot(paths)
+
+                with self.assertRaisesRegex(ValueError, error):
+                    import_contacts(paths, csv_text, mode=mode)
+
+                self.assertEqual(data_snapshot(paths), before)
 
     def test_users_and_schedules_use_sqlite(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
