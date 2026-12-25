@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from pathlib import Path
+import json
+import re
 import sys
 import tempfile
 import unittest
@@ -10,7 +12,8 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from email_automation.contacts import OPT_OUT_VALUES
+from email_automation.contacts import OPT_IN_VALUES, OPT_OUT_VALUES
+from email_automation.dashboard_assets import DASHBOARD_HTML
 from email_automation.dashboard import (
     DashboardPaths,
     add_contact,
@@ -337,3 +340,57 @@ class DashboardTests(unittest.TestCase):
             self.assertTrue(check_user(root, "admin", "secret"))
             self.assertEqual(schedule_id, 1)
             self.assertEqual(list_schedules(root)[0]["name"], "Collect")
+
+
+class DashboardAssetTests(unittest.TestCase):
+    def test_opt_in_and_opt_out_sets_match_contacts_module(self) -> None:
+        opt_in_match = re.search(r"const OPT_IN_VALUES = new Set\((\[[^\]]+\])\);", DASHBOARD_HTML)
+        opt_out_match = re.search(r"const OPT_OUT_VALUES = new Set\((\[[^\]]+\])\);", DASHBOARD_HTML)
+
+        self.assertIsNotNone(opt_in_match)
+        self.assertIsNotNone(opt_out_match)
+        self.assertEqual(set(json.loads(opt_in_match.group(1))), OPT_IN_VALUES)
+        self.assertEqual(set(json.loads(opt_out_match.group(1))), OPT_OUT_VALUES)
+
+    def test_review_filters_focus_preservation_and_consent_copy(self) -> None:
+        for snippet in [
+            "queue: renderQueue",
+            "data-filter-tab",
+            "data-reset-tab",
+            'aria-pressed="',
+            'role="group"',
+            "captureFocusState",
+            "restoreFocusState",
+            "setSelectionRange",
+            "updateTabResults",
+            "Queue scope:",
+            "Opt-in does not guarantee eligibility",
+            "prefers-color-scheme: dark",
+            "backdrop-filter: blur",
+            "Reset filters",
+            "No contacts match the current filters or search",
+            "No replies match the current filters or search",
+            'aria-current="page"',
+        ]:
+            with self.subTest(snippet=snippet):
+                self.assertIn(snippet, DASHBOARD_HTML)
+
+        self.assertNotIn('row.opt_in || "no"', DASHBOARD_HTML)
+        self.assertNotIn("\\", DASHBOARD_HTML)
+
+    def test_api_endpoints_remain_unchanged(self) -> None:
+        endpoints = set(re.findall(r'"(/api/[^"]+)"', DASHBOARD_HTML))
+        allowed = {
+            "/api/state",
+            "/api/replies/status",
+            "/api/replies/statuses",
+            "/api/drafts",
+            "/api/suppression",
+            "/api/contacts",
+            "/api/contacts/import",
+            "/api/schedules",
+            "/api/templates",
+            "/api/preview/outreach",
+            "/api/preview/reply",
+        }
+        self.assertEqual(endpoints, allowed)
