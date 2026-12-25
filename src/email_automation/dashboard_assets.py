@@ -10,23 +10,104 @@ DASHBOARD_HTML = """<!doctype html>
   <style>
     :root {
       color-scheme: light;
-      --bg: #f5f7fb;
-      --panel: #ffffff;
+      --bg: #f4f7fc;
+      --bg-accent-1: rgba(36, 87, 197, 0.08);
+      --bg-accent-2: rgba(21, 122, 79, 0.06);
+      --header-bg: rgba(255, 255, 255, 0.86);
+      --nav-bg: rgba(251, 252, 254, 0.82);
+      --nav-active-bg: #e6eefb;
+      --nav-active-border: #c5d6f4;
+      --nav-active-ink: #163f96;
+      --panel: rgba(255, 255, 255, 0.88);
+      --panel-head: rgba(248, 250, 253, 0.86);
       --panel-soft: #eef3f8;
+      --row-hover: rgba(36, 87, 197, 0.04);
+      --control-bg: rgba(255, 255, 255, 0.94);
+      --chip-bg: rgba(255, 255, 255, 0.84);
+      --chip-active-bg: #e6eefb;
+      --chip-active-border: #7ea3e6;
+      --chip-active-ink: #163f96;
+      --chip-count-active-bg: rgba(36, 87, 197, 0.14);
       --line: #d7dee8;
-      --ink: #202938;
-      --muted: #617084;
+      --ink: #1e293b;
+      --muted: #526176;
       --blue: #2457c5;
-      --green: #157a4f;
-      --red: #b42318;
-      --amber: #9a5b00;
+      --primary-bg: #2457c5;
+      --primary-border: #2457c5;
+      --danger-bg: #b42318;
+      --green: #126b44;
+      --red: #a92016;
+      --amber: #8a5000;
+      --status-green-bg: #e9f7ef;
+      --status-blue-bg: #eaf0ff;
+      --status-red-bg: #fff0ed;
+      --status-amber-bg: #fff4df;
+      --notice-bg: #fff8e8;
+      --notice-border: #f1d08b;
+      --notice-ink: #694100;
+      --info-bg: rgba(234, 240, 255, 0.72);
+      --info-border: rgba(36, 87, 197, 0.22);
+      --info-ink: #1f3d7a;
+      --toast-bg: rgba(255, 255, 255, 0.96);
       --shadow: 0 8px 24px rgba(32, 41, 56, 0.08);
+      --focus-ring: #2457c5;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        color-scheme: dark;
+        --bg: #0b1220;
+        --bg-accent-1: rgba(59, 130, 246, 0.16);
+        --bg-accent-2: rgba(16, 185, 129, 0.08);
+        --header-bg: rgba(15, 23, 42, 0.8);
+        --nav-bg: rgba(15, 23, 42, 0.62);
+        --nav-active-bg: rgba(59, 130, 246, 0.22);
+        --nav-active-border: rgba(96, 165, 250, 0.48);
+        --nav-active-ink: #dbeafe;
+        --panel: rgba(15, 23, 42, 0.78);
+        --panel-head: rgba(30, 41, 59, 0.68);
+        --panel-soft: rgba(30, 41, 59, 0.88);
+        --row-hover: rgba(96, 165, 250, 0.08);
+        --control-bg: rgba(15, 23, 42, 0.88);
+        --chip-bg: rgba(30, 41, 59, 0.72);
+        --chip-active-bg: rgba(59, 130, 246, 0.26);
+        --chip-active-border: rgba(96, 165, 250, 0.68);
+        --chip-active-ink: #eff6ff;
+        --chip-count-active-bg: rgba(96, 165, 250, 0.24);
+        --line: rgba(148, 163, 184, 0.24);
+        --ink: #e8eef7;
+        --muted: #9eb0c7;
+        --blue: #60a5fa;
+        --primary-bg: #2563eb;
+        --primary-border: #3b82f6;
+        --danger-bg: #dc2626;
+        --green: #4ade80;
+        --red: #f87171;
+        --amber: #fbbf24;
+        --status-green-bg: rgba(34, 197, 94, 0.16);
+        --status-blue-bg: rgba(59, 130, 246, 0.18);
+        --status-red-bg: rgba(239, 68, 68, 0.18);
+        --status-amber-bg: rgba(245, 158, 11, 0.18);
+        --notice-bg: rgba(120, 53, 15, 0.34);
+        --notice-border: rgba(251, 191, 36, 0.42);
+        --notice-ink: #fde68a;
+        --info-bg: rgba(30, 58, 138, 0.28);
+        --info-border: rgba(96, 165, 250, 0.3);
+        --info-ink: #dbeafe;
+        --toast-bg: rgba(15, 23, 42, 0.94);
+        --shadow: 0 12px 32px rgba(2, 6, 23, 0.44);
+        --focus-ring: #60a5fa;
+      }
     }
 
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      background: var(--bg);
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 12% 0%, var(--bg-accent-1), transparent 36%),
+        radial-gradient(circle at 92% 10%, var(--bg-accent-2), transparent 32%),
+        var(--bg);
       color: var(--ink);
       font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       font-size: 14px;
@@ -43,9 +124,10 @@ DASHBOARD_HTML = """<!doctype html>
       gap: 16px;
       min-height: 68px;
       padding: 12px 24px;
-      background: rgba(255, 255, 255, 0.92);
+      background: var(--header-bg);
       border-bottom: 1px solid var(--line);
       backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
     }
 
     h1, h2, h3, p { margin: 0; }
@@ -63,7 +145,9 @@ DASHBOARD_HTML = """<!doctype html>
     nav {
       padding: 18px 14px;
       border-right: 1px solid var(--line);
-      background: #fbfcfe;
+      background: var(--nav-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
     }
 
     nav button {
@@ -76,9 +160,9 @@ DASHBOARD_HTML = """<!doctype html>
     }
 
     nav button.active {
-      background: #e6eefb;
-      border-color: #c5d6f4;
-      color: #163f96;
+      background: var(--nav-active-bg);
+      border-color: var(--nav-active-border);
+      color: var(--nav-active-ink);
     }
 
     .workspace {
@@ -88,10 +172,19 @@ DASHBOARD_HTML = """<!doctype html>
 
     .toolbar {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 18px;
+      margin-bottom: 14px;
+    }
+
+    .toolbar-title {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 10px;
+      min-width: 0;
     }
 
     .actions {
@@ -101,6 +194,12 @@ DASHBOARD_HTML = """<!doctype html>
       align-items: center;
     }
 
+    .actions input[data-search] {
+      width: 210px;
+      max-width: 100%;
+      min-width: 160px;
+    }
+
     .grid {
       display: grid;
       gap: 14px;
@@ -108,14 +207,16 @@ DASHBOARD_HTML = """<!doctype html>
 
     .stats {
       grid-template-columns: repeat(6, minmax(120px, 1fr));
-      margin-bottom: 18px;
+      margin-bottom: 12px;
     }
 
     .stat, .panel {
       background: var(--panel);
       border: 1px solid var(--line);
       box-shadow: var(--shadow);
-      border-radius: 8px;
+      border-radius: 10px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
     }
 
     .stat {
@@ -137,20 +238,169 @@ DASHBOARD_HTML = """<!doctype html>
 
     .panel-head {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
       padding: 14px 16px;
       border-bottom: 1px solid var(--line);
-      background: #fbfcfe;
+      background: var(--panel-head);
     }
 
     .panel-body { padding: 16px; }
+
+    .scope-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 26px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--chip-bg);
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+
+    .scope-pill strong {
+      font-weight: 760;
+      color: var(--blue);
+    }
+
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+      margin-bottom: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .filter-chips {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .filter-chip {
+      min-height: 30px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--chip-bg);
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 650;
+      gap: 6px;
+      transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+    }
+
+    .filter-chip:hover {
+      background: var(--row-hover);
+      border-color: var(--chip-active-border);
+    }
+
+    .filter-chip.active {
+      background: var(--chip-active-bg);
+      border-color: var(--chip-active-border);
+      color: var(--chip-active-ink);
+    }
+
+    .chip-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--panel-soft);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 760;
+      line-height: 1;
+    }
+
+    .filter-chip.active .chip-count {
+      background: var(--chip-count-active-bg);
+      color: var(--chip-active-ink);
+    }
+
+    .filter-reset {
+      min-height: 30px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 650;
+      color: var(--muted);
+      background: transparent;
+      border-color: var(--line);
+    }
+
+    .filter-reset:hover:not(:disabled) {
+      color: var(--ink);
+      background: var(--row-hover);
+    }
+
+    .filter-reset:disabled {
+      opacity: 0.48;
+      cursor: default;
+    }
+
+    .meta-note {
+      margin-bottom: 14px;
+      padding: 9px 12px;
+      border: 1px solid var(--info-border);
+      border-radius: 9px;
+      background: var(--info-bg);
+      color: var(--info-ink);
+      font-size: 12px;
+      line-height: 1.45;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    .results-summary {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 14px;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      background: var(--panel-head);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .results-summary:first-child {
+      border-top: 0;
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
 
     table {
       width: 100%;
       border-collapse: collapse;
       table-layout: fixed;
+    }
+
+    .table-wrap table {
+      min-width: 680px;
     }
 
     th, td {
@@ -164,16 +414,25 @@ DASHBOARD_HTML = """<!doctype html>
     th {
       font-size: 12px;
       color: var(--muted);
-      background: #fbfcfe;
+      background: var(--panel-head);
       font-weight: 700;
     }
 
-    tr:hover td { background: #f8fbff; }
+    tr:hover td { background: var(--row-hover); }
 
     button, input, select, textarea {
       font: inherit;
       border-radius: 7px;
       border: 1px solid var(--line);
+    }
+
+    button:focus-visible,
+    a.button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
     }
 
     button {
@@ -183,7 +442,7 @@ DASHBOARD_HTML = """<!doctype html>
       min-height: 36px;
       padding: 7px 11px;
       font-weight: 700;
-      background: #ffffff;
+      background: var(--control-bg);
       color: var(--ink);
       cursor: pointer;
     }
@@ -196,7 +455,7 @@ DASHBOARD_HTML = """<!doctype html>
       padding: 7px 11px;
       border-radius: 7px;
       border: 1px solid var(--line);
-      background: #ffffff;
+      background: var(--control-bg);
       color: var(--ink);
       font-weight: 700;
       text-decoration: none;
@@ -204,14 +463,14 @@ DASHBOARD_HTML = """<!doctype html>
 
     button.primary {
       color: #ffffff;
-      background: var(--blue);
-      border-color: var(--blue);
+      background: var(--primary-bg);
+      border-color: var(--primary-border);
     }
 
     button.danger {
       color: #ffffff;
-      background: var(--red);
-      border-color: var(--red);
+      background: var(--danger-bg);
+      border-color: var(--danger-bg);
     }
 
     button:disabled {
@@ -222,7 +481,7 @@ DASHBOARD_HTML = """<!doctype html>
     input, select, textarea {
       width: 100%;
       padding: 9px 10px;
-      background: #ffffff;
+      background: var(--control-bg);
       color: var(--ink);
     }
 
@@ -268,24 +527,30 @@ DASHBOARD_HTML = """<!doctype html>
       white-space: nowrap;
     }
 
-    .status.sent, .status.approved, .status.ready { color: var(--green); background: #e9f7ef; }
-    .status.new { color: var(--blue); background: #eaf0ff; }
-    .status.error, .status.suppressed { color: var(--red); background: #fff0ed; }
-    .status.unsubscribe { color: var(--amber); background: #fff4df; }
+    .status.sent, .status.approved, .status.ready, .status.opt-in, .status.in-queue { color: var(--green); background: var(--status-green-bg); }
+    .status.new { color: var(--blue); background: var(--status-blue-bg); }
+    .status.error, .status.suppressed, .status.opt-out { color: var(--red); background: var(--status-red-bg); }
+    .status.unsubscribe, .status.skip { color: var(--amber); background: var(--status-amber-bg); }
 
     .notice {
       margin-bottom: 16px;
       padding: 12px 14px;
-      border: 1px solid #f1d08b;
+      border: 1px solid var(--notice-border);
       border-radius: 8px;
-      color: #694100;
-      background: #fff8e8;
+      color: var(--notice-ink);
+      background: var(--notice-bg);
     }
 
     .empty {
-      padding: 22px;
+      padding: 24px 18px;
       color: var(--muted);
       text-align: center;
+    }
+
+    .empty-actions {
+      margin-top: 10px;
+      display: flex;
+      justify-content: center;
     }
 
     .preview {
@@ -310,7 +575,10 @@ DASHBOARD_HTML = """<!doctype html>
       border-radius: 8px;
       border: 1px solid var(--line);
       box-shadow: var(--shadow);
-      background: #ffffff;
+      background: var(--toast-bg);
+      color: var(--ink);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       transform: translateY(120px);
       opacity: 0;
       transition: 160ms ease;
@@ -344,6 +612,8 @@ DASHBOARD_HTML = """<!doctype html>
       .stats { grid-template-columns: repeat(2, minmax(120px, 1fr)); }
       .split, .form-grid { grid-template-columns: 1fr; }
       header { align-items: flex-start; flex-direction: column; }
+      .workspace { padding: 16px 14px 36px; }
+      .actions input[data-search] { width: 100%; min-width: 0; }
     }
   </style>
 </head>
@@ -358,13 +628,13 @@ DASHBOARD_HTML = """<!doctype html>
     </div>
   </header>
   <main>
-    <nav id="tabs"></nav>
+    <nav id="tabs" aria-label="Dashboard sections"></nav>
     <section class="workspace">
       <div id="notice"></div>
       <section id="view"></section>
     </section>
   </main>
-  <div id="toast" class="toast"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script>
     window.DASHBOARD_TOKEN = "__TOKEN__";
   </script>
@@ -380,20 +650,283 @@ DASHBOARD_HTML = """<!doctype html>
       ["suppression", "Suppression"],
       ["schedules", "Schedules"]
     ];
+    const OPT_IN_VALUES = new Set(["yes", "y", "true", "1", "opt-in", "opted-in", "subscribed"]);
+    const OPT_OUT_VALUES = new Set(["no", "n", "false", "0", "opt-out", "unsubscribed", "unsubscribe"]);
+    const REPLY_STATUS_ORDER = ["new", "approved", "ready", "skip", "closed", "suppressed"];
+    const REPLY_SELECT_OPTIONS = ["new", "approved", "ready", "skip", "closed"];
+
     let state = null;
     let currentTab = "overview";
     const search = {};
+    const filters = {
+      contacts: "all",
+      replies: "all"
+    };
+    let currentFilteredReplies = [];
 
     const $ = (selector) => document.querySelector(selector);
     const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
       "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
     }[char]));
+    const normalizeEmail = (value) => String(value ?? "").trim().toLowerCase();
+    const statusClass = (value) => String(value ?? "").trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-") || "unspecified";
 
     function toast(message) {
       const node = $("#toast");
       node.textContent = message;
       node.classList.add("show");
       window.setTimeout(() => node.classList.remove("show"), 2600);
+    }
+
+    function captureFocusState() {
+      const active = document.activeElement;
+      if (!active || !active.matches) return null;
+      if (active.matches("[data-search]")) {
+        return {
+          kind: "search",
+          tab: active.dataset.search,
+          start: typeof active.selectionStart === "number" ? active.selectionStart : null,
+          end: typeof active.selectionEnd === "number" ? active.selectionEnd : null,
+          dir: active.selectionDirection || "none"
+        };
+      }
+      if (active.matches("[data-filter-tab]")) {
+        return {
+          kind: "filter",
+          tab: active.dataset.filterTab,
+          value: active.dataset.filterValue
+        };
+      }
+      return null;
+    }
+
+    function restoreFocusState(saved) {
+      if (!saved) return;
+      if (saved.kind === "search") {
+        const input = document.querySelector(`[data-search="${saved.tab}"]`);
+        if (!input) return;
+        input.focus();
+        if (saved.start !== null && saved.end !== null && typeof input.setSelectionRange === "function") {
+          try {
+            input.setSelectionRange(saved.start, saved.end, saved.dir);
+          } catch {
+            // Ignore selection errors on unsupported input types.
+          }
+        }
+        return;
+      }
+      if (saved.kind === "filter") {
+        const match = Array.from(document.querySelectorAll(`[data-filter-tab="${saved.tab}"]`))
+          .find((button) => button.dataset.filterValue === saved.value);
+        if (match) match.focus();
+      }
+    }
+
+    function getQueueEmailSet() {
+      const queueRows = Array.isArray(state?.queue) ? state.queue : [];
+      const set = new Set();
+      queueRows.forEach((row) => {
+        const email = normalizeEmail(row?.email);
+        if (email) set.add(email);
+      });
+      return set;
+    }
+
+    function isInQueue(row, queueSet) {
+      const email = normalizeEmail(row?.email);
+      return Boolean(email) && queueSet.has(email);
+    }
+
+    function contactOptInState(row) {
+      const value = String(row?.opt_in ?? "").trim().toLowerCase();
+      if (!value) return "unspecified";
+      if (OPT_OUT_VALUES.has(value)) return "opt-out";
+      if (OPT_IN_VALUES.has(value)) return "opt-in";
+      return "unspecified";
+    }
+
+    function contactFilterCounts(rows, queueSet) {
+      const counts = { all: rows.length, "opt-in": 0, "opt-out": 0, unspecified: 0, suppressed: 0, "in-queue": 0 };
+      rows.forEach((row) => {
+        counts[contactOptInState(row)] += 1;
+        if (row?.suppressed) counts.suppressed += 1;
+        if (isInQueue(row, queueSet)) counts["in-queue"] += 1;
+      });
+      return counts;
+    }
+
+    function contactMatchesFilter(row, filterValue, queueSet) {
+      if (filterValue === "opt-in") return contactOptInState(row) === "opt-in";
+      if (filterValue === "opt-out") return contactOptInState(row) === "opt-out";
+      if (filterValue === "unspecified") return contactOptInState(row) === "unspecified";
+      if (filterValue === "suppressed") return Boolean(row?.suppressed);
+      if (filterValue === "in-queue") return isInQueue(row, queueSet);
+      return true;
+    }
+
+    function contactOptInBadge(row) {
+      const raw = String(row?.opt_in ?? "").trim();
+      const kind = contactOptInState(row);
+      const label = raw || "blank";
+      const title = kind === "opt-in"
+        ? "Recorded opt-in value (check Queue column for exact send queue membership)"
+        : kind === "opt-out"
+          ? "Recorded opt-out value"
+          : "Blank or unrecognized opt_in value (not opted in)";
+      return `<span class="status ${kind}" title="${escapeHtml(title)}">${escapeHtml(label)}</span>`;
+    }
+
+    function replyStatusKey(row) {
+      const raw = String(row?.status ?? "").trim().toLowerCase();
+      return raw || "(blank)";
+    }
+
+    function replyStatusLabel(key) {
+      return key === "(blank)" ? "blank" : key;
+    }
+
+    function replyStatusCounts(rows) {
+      const counts = new Map();
+      rows.forEach((row) => {
+        const key = replyStatusKey(row);
+        counts.set(key, (counts.get(key) || 0) + 1);
+      });
+      return counts;
+    }
+
+    function replyFilterOptions(rows, activeFilter) {
+      const counts = replyStatusCounts(rows);
+      const keys = new Set(counts.keys());
+      if (activeFilter && activeFilter !== "all") keys.add(activeFilter);
+
+      const ordered = [];
+      REPLY_STATUS_ORDER.forEach((status) => {
+        if (keys.has(status)) {
+          ordered.push(status);
+          keys.delete(status);
+        }
+      });
+      const hasBlank = keys.has("(blank)");
+      keys.delete("(blank)");
+      Array.from(keys).sort().forEach((status) => ordered.push(status));
+      if (hasBlank) ordered.push("(blank)");
+
+      return [
+        { value: "all", label: "All", count: rows.length },
+        ...ordered.map((key) => ({ value: key, label: replyStatusLabel(key), count: counts.get(key) || 0 }))
+      ];
+    }
+
+    function replyStatusSelect(row) {
+      const recorded = String(row?.status ?? "").trim().toLowerCase();
+      const options = [...REPLY_SELECT_OPTIONS];
+      let prefix = "";
+      if (!recorded) {
+        prefix = `<option value="" selected disabled>blank (unrecorded)</option>`;
+      } else if (!options.includes(recorded)) {
+        options.unshift(recorded);
+      }
+      const label = row?.email || row?.message_id || "reply";
+      return `<select data-reply-status aria-label="Reply status for ${escapeHtml(label)}" data-message-id="${escapeHtml(row.message_id)}" data-email="${escapeHtml(row.email)}">
+        ${prefix}${options.map((status) => `<option value="${escapeHtml(status)}" ${status === recorded ? "selected" : ""}>${escapeHtml(status)}</option>`).join("")}
+      </select>`;
+    }
+
+    function queueScopePill() {
+      const queueRows = Array.isArray(state?.queue) ? state.queue : [];
+      const totalContacts = Number(state?.stats?.contacts ?? (state?.contacts || []).length);
+      return `<span class="scope-pill" title="Exact count of addresses in the current send queue snapshot">Queue scope: <strong>${escapeHtml(queueRows.length)}</strong> / ${escapeHtml(totalContacts)}</span>`;
+    }
+
+    function queueScopeNote(includeSnapshotCount = true) {
+      const queueRows = Array.isArray(state?.queue) ? state.queue : [];
+      const totalContacts = Number(state?.stats?.contacts ?? (state?.contacts || []).length);
+      const eligibleStat = Number(state?.stats?.eligible_contacts ?? queueRows.length);
+      const parts = [];
+      if (includeSnapshotCount) {
+        parts.push(`${queueRows.length} in queue snapshot`);
+      }
+      parts.push(`of ${totalContacts} contact${totalContacts === 1 ? "" : "s"}`);
+      if (eligibleStat !== queueRows.length) {
+        parts.push(`${eligibleStat} opted-in & unsuppressed before sent/limit exclusions`);
+      }
+      return parts.join(" · ");
+    }
+
+    function queueScopeDetails() {
+      return queueScopeNote(true);
+    }
+
+    function hasActiveFilters(tab) {
+      const term = String(search[tab] || "").trim();
+      const activeChip = tab in filters ? (filters[tab] || "all") : "all";
+      return Boolean(term) || activeChip !== "all";
+    }
+
+    function renderFilterBar(tab, ariaLabel, options, activeValue) {
+      const resetDisabled = hasActiveFilters(tab) ? "" : " disabled";
+      return `<div class="filter-bar" id="filter-bar-${escapeHtml(tab)}">
+        <div class="filter-chips" role="group" aria-label="${escapeHtml(ariaLabel)}">
+          ${options.map((option) => {
+            const active = option.value === activeValue;
+            return `<button type="button" class="filter-chip${active ? " active" : ""}" data-filter-tab="${escapeHtml(tab)}" data-filter-value="${escapeHtml(option.value)}" aria-pressed="${active ? "true" : "false"}">${escapeHtml(option.label)} <span class="chip-count">${escapeHtml(option.count)}</span></button>`;
+          }).join("")}
+        </div>
+        <button type="button" class="filter-reset" data-reset-tab="${escapeHtml(tab)}"${resetDisabled}>Reset filters</button>
+      </div>`;
+    }
+
+    function updateFilterControls(tab) {
+      const activeValue = tab in filters ? (filters[tab] || "all") : "all";
+      document.querySelectorAll(`[data-filter-tab="${tab}"]`).forEach((button) => {
+        const active = button.dataset.filterValue === activeValue;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+      const resetDisabled = !hasActiveFilters(tab);
+      const barReset = document.querySelector(`#filter-bar-${tab} [data-reset-tab="${tab}"]`);
+      if (barReset) barReset.disabled = resetDisabled;
+    }
+
+    function emptyState(message, { showReset = false, tab = "", resetLabel = "Reset filters" } = {}) {
+      const button = showReset && tab
+        ? `<div class="empty-actions"><button type="button" class="filter-reset" data-reset-tab="${escapeHtml(tab)}" data-reset-focus-search="true">${escapeHtml(resetLabel)}</button></div>`
+        : "";
+      return `<div class="empty"><p>${escapeHtml(message)}</p>${button}</div>`;
+    }
+
+    function wireResetButtons(root) {
+      if (!root) return;
+      root.querySelectorAll("[data-reset-tab]").forEach((button) => {
+        button.addEventListener("click", () => {
+          resetTab(button.dataset.resetTab, button.dataset.resetFocusSearch === "true");
+        });
+      });
+    }
+
+    function wireFilterButtons(tab) {
+      const bar = $(`#filter-bar-${tab}`);
+      if (!bar) return;
+      bar.querySelectorAll("[data-filter-tab]").forEach((button) => {
+        button.addEventListener("click", () => {
+          filters[tab] = button.dataset.filterValue;
+          updateFilterControls(tab);
+          updateTabResults(tab);
+        });
+      });
+      wireResetButtons(bar);
+    }
+
+    function resetTab(tab, focusSearch = false) {
+      search[tab] = "";
+      if (tab in filters) {
+        filters[tab] = "all";
+      }
+      const input = document.querySelector(`[data-search="${tab}"]`);
+      if (input) input.value = "";
+      updateFilterControls(tab);
+      updateTabResults(tab);
+      if (focusSearch && input) input.focus();
     }
 
     async function api(path, options = {}) {
@@ -434,7 +967,7 @@ DASHBOARD_HTML = """<!doctype html>
 
     function renderTabs() {
       $("#tabs").innerHTML = tabs.map(([id, label]) =>
-        `<button type="button" class="${id === currentTab ? "active" : ""}" data-tab="${id}">${label}</button>`
+        `<button type="button" class="${id === currentTab ? "active" : ""}" data-tab="${id}"${id === currentTab ? ' aria-current="page"' : ""}>${label}</button>`
       ).join("");
       document.querySelectorAll("[data-tab]").forEach((button) => {
         button.addEventListener("click", () => {
@@ -449,17 +982,21 @@ DASHBOARD_HTML = """<!doctype html>
     }
 
     function statusBadge(value) {
-      const normalized = String(value || "new").toLowerCase();
-      return `<span class="status ${escapeHtml(normalized)}">${escapeHtml(value || "new")}</span>`;
+      const raw = String(value ?? "").trim();
+      const label = raw || "blank";
+      const cls = raw ? statusClass(raw) : "unspecified";
+      return `<span class="status ${escapeHtml(cls)}">${escapeHtml(label)}</span>`;
     }
 
-    function table(rows, columns, emptyText) {
+    function table(rows, columns, emptyText, emptyOptions = {}) {
       if (!rows.length) {
-        return `<div class="empty">${escapeHtml(emptyText)}</div>`;
+        return emptyState(emptyText, emptyOptions);
       }
-      return `<table><thead><tr>${columns.map((column) => `<th>${escapeHtml(column.label)}</th>`).join("")}</tr></thead><tbody>${
+      return `<div class="table-wrap"><table><thead><tr>${
+        columns.map((column) => `<th${column.width ? ` style="width:${escapeHtml(column.width)}"` : ""}>${escapeHtml(column.label)}</th>`).join("")
+      }</tr></thead><tbody>${
         rows.map((row, index) => `<tr>${columns.map((column) => `<td>${column.render(row, index)}</td>`).join("")}</tr>`).join("")
-      }</tbody></table>`;
+      }</tbody></table></div>`;
     }
 
     function downloadLink(kind) {
@@ -467,14 +1004,16 @@ DASHBOARD_HTML = """<!doctype html>
     }
 
     function searchInput(tab) {
-      return `<input data-search="${tab}" placeholder="Search" value="${escapeHtml(search[tab] || "")}">`;
+      return `<input type="search" data-search="${escapeHtml(tab)}" aria-label="Search ${escapeHtml(tab)}" autocomplete="off" placeholder="Search ${escapeHtml(tab)}" value="${escapeHtml(search[tab] || "")}">`;
     }
 
     function wireSearch() {
       document.querySelectorAll("[data-search]").forEach((input) => {
         input.addEventListener("input", () => {
-          search[input.dataset.search] = input.value;
-          render();
+          const tab = input.dataset.search;
+          search[tab] = input.value;
+          updateFilterControls(tab);
+          updateTabResults(tab);
         });
       });
     }
@@ -483,6 +1022,173 @@ DASHBOARD_HTML = """<!doctype html>
       const term = String(search[tab] || "").toLowerCase().trim();
       if (!term) return rows;
       return rows.filter((row) => JSON.stringify(row).toLowerCase().includes(term));
+    }
+
+    function matchSummaryHtml(tab, visibleCount, loadedCount, totalCount, extra = "") {
+      const parts = [];
+      if (hasActiveFilters(tab) || visibleCount !== loadedCount) {
+        parts.push(`Showing ${visibleCount} of ${loadedCount} loaded`);
+      } else {
+        parts.push(`${loadedCount} loaded`);
+      }
+      if (totalCount > loadedCount) {
+        parts.push(`${totalCount} total`);
+      }
+      if (extra) parts.push(extra);
+      const resetHtml = hasActiveFilters(tab) && !(tab in filters)
+        ? `<button type="button" class="filter-reset" data-reset-tab="${escapeHtml(tab)}" data-reset-focus-search="true">Reset search</button>`
+        : "";
+      return `<div class="results-summary" aria-live="polite"><span>${escapeHtml(parts.join(" · "))}</span>${resetHtml}</div>`;
+    }
+
+    function contactsRowsFiltered() {
+      const queueSet = getQueueEmailSet();
+      const base = (state.contacts || []).filter((row) => contactMatchesFilter(row, filters.contacts || "all", queueSet));
+      return { rows: filtered(base, "contacts"), queueSet };
+    }
+
+    function repliesRowsFiltered() {
+      const active = filters.replies || "all";
+      const base = active === "all"
+        ? (state.replies || [])
+        : (state.replies || []).filter((row) => replyStatusKey(row) === active);
+      return filtered(base, "replies");
+    }
+
+    function wireReplyRowActions(root) {
+      if (!root) return;
+      root.querySelectorAll("[data-reply-status]").forEach((select) => {
+        select.addEventListener("change", () => updateReplyStatus(select.dataset.messageId, select.dataset.email, select.value));
+      });
+      root.querySelectorAll("[data-suppress-email]").forEach((button) => {
+        button.addEventListener("click", () => suppressReply(button.dataset.suppressEmail, button.dataset.messageId));
+      });
+    }
+
+    function updateTabResults(tab) {
+      const container = $(`#results-${tab}`);
+      if (!container) return;
+
+      if (tab === "queue") {
+        const allRows = state.queue || [];
+        const rows = filtered(allRows, "queue");
+        const noMatch = allRows.length > 0 && rows.length === 0;
+        const message = noMatch
+          ? `No queued recipients match the current search (0 of ${allRows.length} shown).`
+          : "No eligible queued recipients.";
+        container.innerHTML = matchSummaryHtml("queue", rows.length, allRows.length, allRows.length, queueScopeNote(false))
+          + table(rows, [
+            { label: "Email", render: (row) => escapeHtml(row.email) },
+            { label: "Name", render: (row) => escapeHtml(row.name) },
+            { label: "Company", render: (row) => escapeHtml(row.company) },
+            { label: "Consent", render: (row) => escapeHtml(row.consent_source) }
+          ], message, { showReset: noMatch, tab: "queue", resetLabel: "Reset search" });
+        wireResetButtons(container);
+        return;
+      }
+
+      if (tab === "contacts") {
+        const allRows = state.contacts || [];
+        const totalContacts = Number(state?.stats?.contacts ?? allRows.length);
+        const { rows, queueSet } = contactsRowsFiltered();
+        const noMatch = allRows.length > 0 && rows.length === 0;
+        const message = noMatch
+          ? `No contacts match the current filters or search (0 of ${allRows.length} shown).`
+          : "No contacts CSV found. Run email-auto init.";
+        container.innerHTML = matchSummaryHtml("contacts", rows.length, allRows.length, totalContacts, queueScopeDetails())
+          + table(rows, [
+            { label: "Email", render: (row) => escapeHtml(row.email) },
+            { label: "Name", render: (row) => escapeHtml(row.name) },
+            { label: "Company", render: (row) => escapeHtml(row.company) },
+            { label: "Opt In", width: "106px", render: (row) => contactOptInBadge(row) },
+            { label: "Consent", render: (row) => escapeHtml(row.consent_source) },
+            { label: "Suppressed", width: "110px", render: (row) => row.suppressed ? statusBadge("suppressed") : "" },
+            { label: "Queue", width: "96px", render: (row) => isInQueue(row, queueSet) ? `<span class="status in-queue" title="Exact match in current send queue snapshot">In queue</span>` : `<small>—</small>` }
+          ], message, { showReset: noMatch, tab: "contacts", resetLabel: "Reset filters" });
+        wireResetButtons(container);
+        return;
+      }
+
+      if (tab === "replies") {
+        const allRows = state.replies || [];
+        const totalReplies = Number(state?.stats?.replies ?? allRows.length);
+        const rows = repliesRowsFiltered();
+        currentFilteredReplies = rows;
+        const noMatch = allRows.length > 0 && rows.length === 0;
+        const message = noMatch
+          ? `No replies match the current filters or search (0 of ${allRows.length} shown).`
+          : "No replies collected yet.";
+        container.innerHTML = matchSummaryHtml("replies", rows.length, allRows.length, totalReplies)
+          + table(rows, [
+            { label: "Status", width: "148px", render: (row) => replyStatusSelect(row) },
+            { label: "Email", render: (row) => escapeHtml(row.email) },
+            { label: "Category", width: "110px", render: (row) => statusBadge(row.category || "reply") },
+            { label: "Subject", render: (row) => escapeHtml(row.subject) },
+            { label: "Preview", render: (row) => escapeHtml(row.ai_draft || row.body_preview || row.body || "") },
+            { label: "Action", width: "104px", render: (row) => `<button type="button" data-suppress-email="${escapeHtml(row.email)}" data-message-id="${escapeHtml(row.message_id)}">Suppress</button>` }
+          ], message, { showReset: noMatch, tab: "replies", resetLabel: "Reset filters" });
+        wireReplyRowActions(container);
+        wireResetButtons(container);
+        return;
+      }
+
+      if (tab === "sent") {
+        const allRows = state.sent || [];
+        const totalSent = Number(state?.stats?.sent_log_rows ?? allRows.length);
+        const rows = filtered(allRows, "sent");
+        const noMatch = allRows.length > 0 && rows.length === 0;
+        const message = noMatch
+          ? `No sent log entries match the current search (0 of ${allRows.length} shown).`
+          : "No sends logged yet.";
+        container.innerHTML = matchSummaryHtml("sent", rows.length, allRows.length, totalSent)
+          + table(rows, [
+            { label: "Status", width: "100px", render: (row) => statusBadge(row.status) },
+            { label: "Email", render: (row) => escapeHtml(row.email) },
+            { label: "Subject", render: (row) => escapeHtml(row.subject) },
+            { label: "Sent At", render: (row) => escapeHtml(row.sent_at) },
+            { label: "Error", render: (row) => escapeHtml(row.error) }
+          ], message, { showReset: noMatch, tab: "sent", resetLabel: "Reset search" });
+        wireResetButtons(container);
+        return;
+      }
+
+      if (tab === "suppression") {
+        const allRows = state.suppression || [];
+        const totalSuppressed = Number(state?.stats?.suppressed ?? allRows.length);
+        const rows = filtered(allRows, "suppression");
+        const noMatch = allRows.length > 0 && rows.length === 0;
+        const message = noMatch
+          ? `No suppressed addresses match the current search (0 of ${allRows.length} shown).`
+          : "No suppressed addresses.";
+        container.innerHTML = matchSummaryHtml("suppression", rows.length, allRows.length, totalSuppressed)
+          + table(rows, [
+            { label: "Email", render: (row) => escapeHtml(row.email) },
+            { label: "Reason", width: "120px", render: (row) => escapeHtml(row.reason) },
+            { label: "Source", width: "130px", render: (row) => escapeHtml(row.source) },
+            { label: "Created", render: (row) => escapeHtml(row.created_at) },
+            { label: "Notes", render: (row) => escapeHtml(row.notes) }
+          ], message, { showReset: noMatch, tab: "suppression", resetLabel: "Reset search" });
+        wireResetButtons(container);
+        return;
+      }
+
+      if (tab === "schedules") {
+        const allRows = state.schedules || [];
+        const rows = filtered(allRows, "schedules");
+        const noMatch = allRows.length > 0 && rows.length === 0;
+        const message = noMatch
+          ? `No schedules match the current search (0 of ${allRows.length} shown).`
+          : "No schedules.";
+        container.innerHTML = matchSummaryHtml("schedules", rows.length, allRows.length, allRows.length)
+          + table(rows, [
+            { label: "Name", render: (row) => escapeHtml(row.name) },
+            { label: "Run At", render: (row) => escapeHtml(row.run_at) },
+            { label: "Every Min", width: "96px", render: (row) => escapeHtml(row.interval_minutes) },
+            { label: "Enabled", width: "96px", render: (row) => statusBadge(row.enabled === 1 ? "ready" : "closed") },
+            { label: "Command", render: (row) => escapeHtml(JSON.parse(row.args_json || "[]").join(" ")) }
+          ], message, { showReset: noMatch, tab: "schedules", resetLabel: "Reset search" });
+        wireResetButtons(container);
+      }
     }
 
     function renderOverview() {
@@ -496,11 +1202,12 @@ DASHBOARD_HTML = """<!doctype html>
           ${metric("Replies", s.replies)}
           ${metric("Approved", s.approved_replies)}
         </div>
+        <p class="meta-note"><strong>${escapeHtml(queueScopeDetails())}.</strong> Recorded opt-in/opt-out fields are shown as stored; blank or unrecognized values are not opted in, and opt-outs or suppression override opt-in. Only addresses in the Send Queue snapshot are queued for CLI outreach. This dashboard is review-only and does not send emails.</p>
         <div class="split">
           <div class="panel">
             <div class="panel-head"><h2>Recent Replies</h2></div>
             ${table(state.replies.slice(0, 6), [
-              { label: "Status", render: (row) => statusBadge(row.status) },
+              { label: "Status", width: "100px", render: (row) => statusBadge(row.status) },
               { label: "Email", render: (row) => escapeHtml(row.email) },
               { label: "Subject", render: (row) => escapeHtml(row.subject) },
               { label: "Preview", render: (row) => escapeHtml(row.body_preview || row.body || "") }
@@ -522,30 +1229,37 @@ DASHBOARD_HTML = """<!doctype html>
     }
 
     function renderQueue() {
-      const rows = filtered(state.queue, "queue");
       $("#view").innerHTML = `
         <div class="toolbar">
-          <h2>Send Queue</h2>
+          <div class="toolbar-title"><h2>Send Queue</h2>${queueScopePill()}</div>
           <div class="actions">${searchInput("queue")}</div>
         </div>
+        <p class="meta-note">Exact send queue snapshot from opted-in, non-suppressed, not-yet-sent contacts. Opt-outs and suppression always override opt-in. This dashboard is review-only and does not send emails.</p>
         <div class="panel">
-          ${table(rows, [
-            { label: "Email", render: (row) => escapeHtml(row.email) },
-            { label: "Name", render: (row) => escapeHtml(row.name) },
-            { label: "Company", render: (row) => escapeHtml(row.company) },
-            { label: "Consent", render: (row) => escapeHtml(row.consent_source) }
-          ], "No eligible queued recipients.")}
+          <div id="results-queue"></div>
         </div>`;
+      updateTabResults("queue");
       wireSearch();
     }
 
     function renderContacts() {
-      const rows = filtered(state.contacts, "contacts");
+      const queueSet = getQueueEmailSet();
+      const counts = contactFilterCounts(state.contacts || [], queueSet);
+      const options = [
+        { value: "all", label: "All", count: counts.all },
+        { value: "opt-in", label: "Opt-in", count: counts["opt-in"] },
+        { value: "opt-out", label: "Opt-out", count: counts["opt-out"] },
+        { value: "unspecified", label: "Blank / other", count: counts.unspecified },
+        { value: "suppressed", label: "Suppressed", count: counts.suppressed },
+        { value: "in-queue", label: "In queue", count: counts["in-queue"] }
+      ];
       $("#view").innerHTML = `
         <div class="toolbar">
-          <h2>Contacts</h2>
+          <div class="toolbar-title"><h2>Contacts</h2>${queueScopePill()}</div>
           <div class="actions">${searchInput("contacts")}${downloadLink("contacts")}</div>
         </div>
+        ${renderFilterBar("contacts", "Filter contacts by recorded status", options, filters.contacts || "all")}
+        <p class="meta-note">Counts reflect recorded CSV fields only (blank or unrecognized opt_in values are not opted in). Opt-in does not guarantee eligibility: suppression, opt-outs on duplicate rows, and prior sends exclude contacts. Only rows marked <strong>In queue</strong> match the exact current Send Queue snapshot.</p>
         <div class="panel">
           <div class="panel-body">
             <div class="form-grid">
@@ -564,25 +1278,20 @@ DASHBOARD_HTML = """<!doctype html>
               <button id="contacts-import" type="button">Import Contacts</button>
             </div>
           </div>
-          ${table(rows, [
-            { label: "Email", render: (row) => escapeHtml(row.email) },
-            { label: "Name", render: (row) => escapeHtml(row.name) },
-            { label: "Company", render: (row) => escapeHtml(row.company) },
-            { label: "Opt In", render: (row) => statusBadge(row.opt_in || "no") },
-            { label: "Consent", render: (row) => escapeHtml(row.consent_source) },
-            { label: "Suppressed", render: (row) => row.suppressed ? statusBadge("suppressed") : "" }
-          ], "No contacts CSV found. Run email-auto init.")}
+          <div id="results-contacts"></div>
         </div>`;
       $("#contact-add").addEventListener("click", addContact);
       $("#contacts-import").addEventListener("click", importContacts);
+      wireFilterButtons("contacts");
+      updateTabResults("contacts");
       wireSearch();
     }
 
     function renderReplies() {
-      const rows = filtered(state.replies, "replies");
+      const options = replyFilterOptions(state.replies || [], filters.replies || "all");
       $("#view").innerHTML = `
         <div class="toolbar">
-          <h2>Replies</h2>
+          <div class="toolbar-title"><h2>Replies</h2></div>
           <div class="actions">
             ${searchInput("replies")}
             ${downloadLink("replies")}
@@ -591,47 +1300,30 @@ DASHBOARD_HTML = """<!doctype html>
             <button id="preview-reply" type="button">Preview Response</button>
           </div>
         </div>
+        ${renderFilterBar("replies", "Filter replies by recorded status", options, filters.replies || "all")}
+        <p class="meta-note">Filter chips show actual recorded reply statuses with counts. Changing a status or using the explicit buttons above only updates local review data—no emails are sent from the dashboard.</p>
         <div class="panel">
-          ${table(rows, [
-            { label: "Status", render: (row) => `<select data-reply-status data-message-id="${escapeHtml(row.message_id)}" data-email="${escapeHtml(row.email)}">
-              ${["new", "approved", "ready", "skip", "closed"].map((status) => `<option value="${status}" ${status === (row.status || "new") ? "selected" : ""}>${status}</option>`).join("")}
-            </select>` },
-            { label: "Email", render: (row) => escapeHtml(row.email) },
-            { label: "Category", render: (row) => statusBadge(row.category || "reply") },
-            { label: "Subject", render: (row) => escapeHtml(row.subject) },
-            { label: "Preview", render: (row) => escapeHtml(row.ai_draft || row.body_preview || row.body || "") },
-            { label: "Action", render: (row) => `<button type="button" data-suppress-email="${escapeHtml(row.email)}" data-message-id="${escapeHtml(row.message_id)}">Suppress</button>` }
-          ], "No replies collected yet.")}
+          <div id="results-replies"></div>
         </div>
         <div class="panel">
           <div class="panel-head"><h2>Response Preview</h2></div>
           <div class="panel-body"><div id="reply-preview-output" class="preview"></div></div>
         </div>`;
-      document.querySelectorAll("[data-reply-status]").forEach((select) => {
-        select.addEventListener("change", () => updateReplyStatus(select.dataset.messageId, select.dataset.email, select.value));
-      });
-      document.querySelectorAll("[data-suppress-email]").forEach((button) => {
-        button.addEventListener("click", () => suppressReply(button.dataset.suppressEmail, button.dataset.messageId));
-      });
-      $("#approve-filtered").addEventListener("click", () => approveFiltered(rows));
-      $("#draft-filtered").addEventListener("click", () => draftFiltered(rows));
+      $("#approve-filtered").addEventListener("click", () => approveFiltered(currentFilteredReplies));
+      $("#draft-filtered").addEventListener("click", () => draftFiltered(currentFilteredReplies));
       $("#preview-reply").addEventListener("click", previewReply);
+      wireFilterButtons("replies");
+      updateTabResults("replies");
       wireSearch();
     }
 
     function renderSent() {
-      const rows = filtered(state.sent, "sent");
       $("#view").innerHTML = `
         <div class="toolbar"><h2>Sent Log</h2><div class="actions">${searchInput("sent")}${downloadLink("sent")}</div></div>
         <div class="panel">
-          ${table(rows, [
-            { label: "Status", render: (row) => statusBadge(row.status) },
-            { label: "Email", render: (row) => escapeHtml(row.email) },
-            { label: "Subject", render: (row) => escapeHtml(row.subject) },
-            { label: "Sent At", render: (row) => escapeHtml(row.sent_at) },
-            { label: "Error", render: (row) => escapeHtml(row.error) }
-          ], "No sends logged yet.")}
+          <div id="results-sent"></div>
         </div>`;
+      updateTabResults("sent");
       wireSearch();
     }
 
@@ -652,7 +1344,6 @@ DASHBOARD_HTML = """<!doctype html>
     }
 
     function renderSuppression() {
-      const rows = filtered(state.suppression, "suppression");
       $("#view").innerHTML = `
         <div class="toolbar"><h2>Suppression List</h2><div class="actions">${searchInput("suppression")}${downloadLink("suppression")}</div></div>
         <div class="panel">
@@ -664,20 +1355,14 @@ DASHBOARD_HTML = """<!doctype html>
               <button id="suppress-add" class="danger" type="button">Suppress</button>
             </div>
           </div>
-          ${table(rows, [
-            { label: "Email", render: (row) => escapeHtml(row.email) },
-            { label: "Reason", render: (row) => escapeHtml(row.reason) },
-            { label: "Source", render: (row) => escapeHtml(row.source) },
-            { label: "Created", render: (row) => escapeHtml(row.created_at) },
-            { label: "Notes", render: (row) => escapeHtml(row.notes) }
-          ], "No suppressed addresses.")}
+          <div id="results-suppression"></div>
         </div>`;
       $("#suppress-add").addEventListener("click", suppressManual);
+      updateTabResults("suppression");
       wireSearch();
     }
 
     function renderSchedules() {
-      const rows = filtered(state.schedules, "schedules");
       $("#view").innerHTML = `
         <div class="toolbar"><h2>Schedules</h2><div class="actions">${searchInput("schedules")}</div></div>
         <div class="panel">
@@ -690,22 +1375,19 @@ DASHBOARD_HTML = """<!doctype html>
               <button id="schedule-add" class="primary" type="button">Add Schedule</button>
             </div>
           </div>
-          ${table(rows, [
-            { label: "Name", render: (row) => escapeHtml(row.name) },
-            { label: "Run At", render: (row) => escapeHtml(row.run_at) },
-            { label: "Every Min", render: (row) => escapeHtml(row.interval_minutes) },
-            { label: "Enabled", render: (row) => statusBadge(row.enabled === 1 ? "ready" : "closed") },
-            { label: "Command", render: (row) => escapeHtml(JSON.parse(row.args_json || "[]").join(" ")) }
-          ], "No schedules.")}
+          <div id="results-schedules"></div>
         </div>`;
       $("#schedule-add").addEventListener("click", addSchedule);
+      updateTabResults("schedules");
       wireSearch();
     }
 
     function render() {
+      const savedFocus = captureFocusState();
       renderTabs();
       const renderers = {
         overview: renderOverview,
+        queue: renderQueue,
         contacts: renderContacts,
         replies: renderReplies,
         sent: renderSent,
@@ -714,6 +1396,7 @@ DASHBOARD_HTML = """<!doctype html>
         schedules: renderSchedules
       };
       renderers[currentTab]();
+      restoreFocusState(savedFocus);
     }
 
     async function updateReplyStatus(messageId, email, status) {

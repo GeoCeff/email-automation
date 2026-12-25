@@ -15,7 +15,7 @@ import webbrowser
 
 from .ai import draft_reply
 from .config import ConfigError, SmtpConfig, load_config
-from .contacts import EMAIL_RE, Contact, normalize_email, read_contacts
+from .contacts import EMAIL_RE, OPT_OUT_VALUES, Contact, normalize_email, read_contacts
 from .dashboard_assets import DASHBOARD_HTML
 from .database import add_schedule, check_user, list_schedules, users_exist
 from .mailbox import build_message
@@ -240,28 +240,86 @@ def save_template(paths: DashboardPaths, *, kind: str, content: str) -> Path:
     return destination
 
 
+def explicit_opt_outs(rows: list[dict[str, str]]) -> list[str]:
+    emails = []
+    for row in rows:
+        email = (row.get("email") or "").strip()
+        if EMAIL_RE.match(email) and (row.get("opt_in") or "").strip().lower() in OPT_OUT_VALUES:
+            emails.append(email)
+    return emails
+
+
+def check_contacts_header(header: list[str], label: str) -> None:
+    if not header or any(not name.strip() for name in header):
+        raise ValueError(f"{label} has a blank column header.")
+    repeated = sorted({name for name in header if header.count(name) > 1})
+    if repeated:
+        raise ValueError(f"{label} repeats column headers: {', '.join(repeated)}")
+    if "email" not in header:
+        raise ValueError(f"{label} must include an email column.")
+
+
+def parse_contacts_csv(csv_text: str) -> tuple[list[str], list[dict[str, str]]]:
+    reader = csv.reader(io.StringIO(csv_text), strict=True)
+    try:
+        records = [(reader.line_num, record) for record in reader if record]
+    except csv.Error as exc:
+        raise ValueError(f"Contacts CSV is malformed near line {reader.line_num}: {exc}") from exc
+    if len(records) < 2:
+        return [], []
+
+    header = records[0][1]
+    check_contacts_header(header, "Contacts CSV")
+    rows = []
+    for line_number, record in records[1:]:
+        # A missing or extra cell can shift another value into opt_in.
+        if len(record) != len(header):
+            raise ValueError(
+                f"Contacts CSV line {line_number} has {len(record)} values; expected {len(header)}."
+            )
+        rows.append(dict(zip(header, record)))
+    return header, rows
+
+
 def import_contacts(paths: DashboardPaths, csv_text: str, *, mode: str) -> int:
-    rows = list(csv.DictReader(io.StringIO(csv_text)))
+    # Unencodable text must fail here, not partway through writing a file.
+    csv_text.encode("utf-8")
+    header, rows = parse_contacts_csv(csv_text)
     if not rows:
         return 0
-    if "email" not in (rows[0].keys()):
-        raise ValueError("Contacts CSV must include an email column.")
     for row in rows:
         email = (row.get("email") or "").strip()
         if not EMAIL_RE.match(email):
             raise ValueError(f"Invalid email address: {email}")
-
-    fieldnames = list(rows[0].keys())
-    for field in CONTACT_FIELDS:
-        if field not in fieldnames:
-            fieldnames.append(field)
-    if mode == "replace":
-        return write_rows(paths.contacts, fieldnames, rows)
-    if mode != "append":
+    if mode not in {"append", "replace"}:
         raise ValueError("Import mode must be append or replace.")
 
-    existing = {normalize_email(row.get("email", "")) for row in read_rows(paths.contacts)}
-    new_rows = [row for row in rows if normalize_email(row.get("email", "")) not in existing]
+    if mode == "append" and paths.contacts.exists() and paths.contacts.stat().st_size > 0:
+        # Appended values must line up with the header already in the file.
+        fieldnames = read_fieldnames(paths.contacts)
+        check_contacts_header(fieldnames, "Existing contacts CSV")
+        unknown = [field for field in header if field not in fieldnames]
+        if unknown:
+            raise ValueError(f"Cannot append columns missing from the existing contacts CSV: {', '.join(unknown)}")
+    else:
+        fieldnames = header + [field for field in CONTACT_FIELDS if field not in header]
+
+    existing_rows = read_rows(paths.contacts)
+    opt_outs = explicit_opt_outs(rows)
+    if mode == "replace":
+        # Replacing discards the current rows, so keep any opt-outs they hold.
+        opt_outs.extend(explicit_opt_outs(existing_rows))
+
+    # Suppress before touching contacts: append drops duplicate rows, and a failed
+    # contacts write must not lose an opt-out.
+    if opt_outs:
+        append_suppression(paths.suppression, opt_outs, reason="opt-out", source="contacts-import")
+
+    if mode == "replace":
+        return write_rows(paths.contacts, fieldnames, rows)
+
+    existing = {normalize_email(row.get("email") or "") for row in existing_rows}
+    new_rows = [row for row in rows if normalize_email(row.get("email") or "") not in existing]
     return append_rows(paths.contacts, fieldnames, new_rows)
 
 

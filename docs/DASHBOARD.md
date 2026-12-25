@@ -14,7 +14,9 @@ The command prints a local URL such as `http://127.0.0.1:8765/`.
 - Summarize contact, suppression, sent, reply, and response counts.
 - Add contacts with opt-in and consent-source fields.
 - Import and export CSV files.
-- Preview the send queue before running CLI sends.
+- Preview the send queue before running CLI sends, with a compact queue scope count and consent rule summary.
+- Filter contacts with read-only chips and counts (`All`, `Opt-in`, `Opt-out`, `Blank / other`, `Suppressed`, and exact `In queue` snapshot membership), plus live search that preserves focus and caret position.
+- Filter replies by actual recorded reply statuses with counts, one-click filter reset, and distinct empty versus no-match states.
 - Preview outreach messages without sending.
 - Review collected replies and change `status`.
 - Approve all currently filtered replies.
