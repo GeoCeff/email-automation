@@ -27,6 +27,19 @@ The command prints a local URL such as `http://127.0.0.1:8765/`.
 - Edit outreach and reply templates.
 - Add local schedules for CLI commands.
 
+## Keyboard Navigation
+
+The section names form a horizontal tab bar above the page content.
+
+| Key | Action |
+| --- | --- |
+| `Tab` / `Shift+Tab` | Move into or out of the tab bar. It is a single tab stop that starts on the open section. |
+| `Left` / `Right` | Move to the previous or next section name, wrapping at either end. |
+| `Home` / `End` | Move to the first or last section name. |
+| `Enter` / `Space` | Open the focused section. |
+
+Arrow, `Home`, and `End` keys only move focus, so browsing the tab bar does not replace the open section or its unsaved input. Focus stays on the tab after a section opens; press `Tab` to move into its content. The open section is highlighted and underlined, and the focused tab has an outline. On narrow screens the tab bar scrolls sideways to keep the focused tab visible.
+
 ## What It Will Not Do
 
 The dashboard does not send mail. Real sending stays in the CLI and still requires explicit confirmation flags:

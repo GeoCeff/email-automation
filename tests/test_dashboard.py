@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from html.parser import HTMLParser
 from pathlib import Path
 import json
 import re
@@ -86,6 +87,26 @@ def queued_emails(paths: DashboardPaths) -> list[str]:
 
 def data_snapshot(paths: DashboardPaths) -> dict[str, bytes]:
     return {path.name: path.read_bytes() for path in paths.contacts.parent.iterdir()}
+
+
+def parse_elements(markup: str) -> list[tuple[str, dict[str, str | None]]]:
+    elements: list[tuple[str, dict[str, str | None]]] = []
+
+    class Collector(HTMLParser):
+        def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+            elements.append((tag, dict(attrs)))
+
+    parser = Collector()
+    parser.feed(markup)
+    parser.close()
+    return elements
+
+
+def js_function(name: str) -> str:
+    match = re.search(rf"^    function {name}\(.*?^    }}$", DASHBOARD_HTML, re.MULTILINE | re.DOTALL)
+    if match is None:
+        raise AssertionError(f"missing dashboard function: {name}")
+    return match.group(0)
 
 
 class DashboardTests(unittest.TestCase):
@@ -370,13 +391,59 @@ class DashboardAssetTests(unittest.TestCase):
             "Reset filters",
             "No contacts match the current filters or search",
             "No replies match the current filters or search",
-            'aria-current="page"',
         ]:
             with self.subTest(snippet=snippet):
                 self.assertIn(snippet, DASHBOARD_HTML)
 
         self.assertNotIn('row.opt_in || "no"', DASHBOARD_HTML)
         self.assertNotIn("\\", DASHBOARD_HTML)
+
+    def test_navigation_is_a_tablist_with_one_tabpanel(self) -> None:
+        elements = parse_elements(DASHBOARD_HTML)
+        tablists = [attrs for _, attrs in elements if attrs.get("role") == "tablist"]
+        panels = [attrs for _, attrs in elements if attrs.get("role") == "tabpanel"]
+
+        self.assertEqual(len(tablists), 1)
+        self.assertEqual(tablists[0]["id"], "tabs")
+        self.assertEqual(tablists[0]["aria-orientation"], "horizontal")
+        self.assertTrue(tablists[0]["aria-label"])
+        self.assertEqual(len(panels), 1)
+        self.assertEqual(panels[0]["id"], "view")
+        self.assertEqual(panels[0]["tabindex"], "0")
+
+        template = re.search(r"`(<button [^`]*role=\"tab\"[^`]*</button>)`", DASHBOARD_HTML)
+        self.assertIsNotNone(template)
+        [(tag, tab)] = parse_elements(template.group(1))
+        self.assertEqual(tag, "button")
+        self.assertEqual(tab["type"], "button")
+        self.assertEqual(tab["id"], "tab-${id}")
+        self.assertEqual(tab["aria-controls"], panels[0]["id"])
+        self.assertIn('setAttribute("aria-selected"', DASHBOARD_HTML)
+        self.assertIn('setAttribute("aria-labelledby", `tab-${currentTab}`)', DASHBOARD_HTML)
+        self.assertNotIn("aria-current", DASHBOARD_HTML)
+
+    def test_tab_keyboard_and_focus_behavior(self) -> None:
+        keydown = js_function("handleTabKeydown")
+        for key in ["ArrowLeft", "ArrowRight", "Home", "End"]:
+            with self.subTest(key=key):
+                self.assertIn(f'event.key === "{key}"', keydown)
+        self.assertIn("preventDefault", keydown)
+        # Manual activation: moving focus must not open a section.
+        self.assertNotIn("render(", keydown)
+        self.assertNotIn("currentTab", keydown)
+        self.assertNotIn("click", keydown)
+
+        self.assertIn("button.tabIndex = button === target ? 0 : -1", js_function("setRovingTab"))
+        render_tabs = js_function("renderTabs")
+        self.assertNotIn("innerHTML", render_tabs)
+        self.assertIn("if (!tabButtons().length) createTabs();", render_tabs)
+        self.assertIn("document.activeElement", render_tabs)
+
+        self.assertIn("scrollLeft", js_function("revealTab"))
+        self.assertNotIn("scrollIntoView", DASHBOARD_HTML)
+        self.assertIn('[role="tab"]:focus-visible', DASHBOARD_HTML)
+        self.assertIn('[role="tab"][aria-selected="true"]', DASHBOARD_HTML)
+        self.assertIn("prefers-reduced-motion: reduce", DASHBOARD_HTML)
 
     def test_api_endpoints_remain_unchanged(self) -> None:
         endpoints = set(re.findall(r'"(/api/[^"]+)"', DASHBOARD_HTML))
