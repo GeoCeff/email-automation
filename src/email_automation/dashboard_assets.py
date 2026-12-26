@@ -202,6 +202,8 @@ DASHBOARD_HTML = """<!doctype html>
       align-items: center;
     }
 
+    #sent-order { width: auto; }
+
     .actions input[data-search] {
       width: 210px;
       max-width: 100%;
@@ -664,6 +666,7 @@ DASHBOARD_HTML = """<!doctype html>
     let state = null;
     let currentTab = "overview";
     const search = {};
+    let sentOrder = "file";
     const filters = {
       queue: "all",
       contacts: "all",
@@ -688,6 +691,7 @@ DASHBOARD_HTML = """<!doctype html>
     function captureFocusState() {
       const active = document.activeElement;
       if (!active || !active.matches) return null;
+      if (active.matches("#sent-order")) return { kind: "sent-order" };
       if (active.matches("[data-search]")) {
         return {
           kind: "search",
@@ -709,6 +713,7 @@ DASHBOARD_HTML = """<!doctype html>
 
     function restoreFocusState(saved) {
       if (!saved) return;
+      if (saved.kind === "sent-order") $("#sent-order")?.focus();
       if (saved.kind === "search") {
         const input = document.querySelector(`[data-search="${saved.tab}"]`);
         if (!input) return;
@@ -1257,7 +1262,7 @@ DASHBOARD_HTML = """<!doctype html>
       if (tab === "sent") {
         const allRows = state.sent || [];
         const totalSent = Number(state?.stats?.sent_log_rows ?? allRows.length);
-        const rows = filtered(allRows, "sent");
+        const rows = orderedSentRows(filtered(allRows, "sent"));
         const noMatch = allRows.length > 0 && rows.length === 0;
         const message = noMatch
           ? `No sent log entries match the current search (0 of ${allRows.length} shown).`
@@ -1442,12 +1447,49 @@ DASHBOARD_HTML = """<!doctype html>
       wireSearch();
     }
 
+    function sentTime(value) {
+      // Reject loose dates and calendar overflow that Date.parse silently normalizes.
+      const text = String(value ?? "").trim();
+      const match = /^([0-9]{4}-[0-9]{2}-[0-9]{2})(?:[T ]([01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9](?:[.][0-9]+)?)?(?:Z|[+-][0-9]{2}:?[0-9]{2})?)?$/.exec(text);
+      if (!match) return Infinity;
+      const time = Date.parse(text.replace(" ", "T"));
+      if (!Number.isFinite(time) || new Date(match[1]).toISOString().slice(0, 10) !== match[1]) return Infinity;
+      return sentOrder === "newest" ? -time : time;
+    }
+
+    function orderedSentRows(rows) {
+      if (sentOrder === "file") return rows;
+      if (sentOrder === "subject" || sentOrder === "status") {
+        return rows.slice().sort((a, b) => String(a[sentOrder] ?? "").localeCompare(
+          String(b[sentOrder] ?? ""), undefined, { sensitivity: "base" }));
+      }
+      return rows.map(row => ({ row, key: sentTime(row.sent_at) }))
+        .sort((a, b) => a.key - b.key).map(item => item.row);
+    }
+
     function renderSent() {
       $("#view").innerHTML = `
-        <div class="toolbar"><h2>Sent Log</h2><div class="actions">${searchInput("sent")}${downloadLink("sent")}</div></div>
+        <div class="toolbar"><h2>Sent Log</h2><div class="actions">
+          ${searchInput("sent")}
+          <select id="sent-order" aria-label="Sort sent log" aria-describedby="sent-order-note">
+            <option value="file">File order</option>
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="status">Status A–Z</option>
+            <option value="subject">Subject A–Z</option>
+          </select>
+          ${downloadLink("sent")}
+        </div></div>
+        <p class="meta-note" id="sent-order-note">Sorting affects only loaded rows on screen. Exports are unchanged.</p>
         <div class="panel">
           <div id="results-sent"></div>
         </div>`;
+      const order = $("#sent-order");
+      order.value = sentOrder;
+      order.addEventListener("change", () => {
+        sentOrder = order.value;
+        updateTabResults("sent");
+      });
       updateTabResults("sent");
       wireSearch();
     }
