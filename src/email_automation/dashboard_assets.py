@@ -1106,8 +1106,28 @@ DASHBOARD_HTML = """<!doctype html>
     }
 
     function searchInput(tab) {
-      return `<input type="search" data-search="${escapeHtml(tab)}" aria-label="Search ${escapeHtml(tab)}" autocomplete="off" placeholder="Search ${escapeHtml(tab)}" value="${escapeHtml(search[tab] || "")}">`;
+      return `<input type="search" aria-keyshortcuts="/ Escape" title="/ to focus search, Esc to clear" data-search="${escapeHtml(tab)}" aria-label="Search ${escapeHtml(tab)}" autocomplete="off" placeholder="Search ${escapeHtml(tab)}" value="${escapeHtml(search[tab] || "")}">`;
     }
+
+    function handleSearchKeydown(event) {
+      if (event.key !== "/" && event.key !== "Escape") return;
+      if (event.defaultPrevented || event.repeat || event.isComposing ||
+          event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+
+      const input = $(`#view input[data-search="${currentTab}"]`);
+      if (!input || input.disabled || input.closest("[hidden], [inert], details:not([open])")) return;
+      if (event.key === "/") {
+        if (!event.target?.closest || event.target.isContentEditable || event.target.closest("input, textarea, select, button, [role=button], [role=textbox]")) return;
+        event.preventDefault();
+        input.focus();
+      } else if (event.target === input && document.activeElement === input && input.value) {
+        event.preventDefault();
+        input.value = "";
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    }
+
+    document.addEventListener("keydown", handleSearchKeydown);
 
     function wireSearch() {
       document.querySelectorAll("[data-search]").forEach((input) => {
