@@ -398,6 +398,26 @@ class DashboardAssetTests(unittest.TestCase):
         self.assertNotIn('row.opt_in || "no"', DASHBOARD_HTML)
         self.assertNotIn("\\", DASHBOARD_HTML)
 
+    def test_queue_consent_chips_intersect_search_and_reset(self) -> None:
+        for snippet in [
+            "queue: \"all\"",
+            "function queueConsentKey",
+            "function queueFilterOptions",
+            "function queueRowsFiltered",
+            'renderFilterBar("queue", "Filter queue by consent source"',
+            'wireFilterButtons("queue")',
+            "No queued recipients match the current filters or search",
+        ]:
+            with self.subTest(snippet=snippet):
+                self.assertIn(snippet, DASHBOARD_HTML)
+        self.assertIn('return raw ? `source:${raw}` : "blank";', js_function("queueConsentKey"))
+        # Chip filter is applied first, then the shared search filter (intersection).
+        rows_fn = js_function("queueRowsFiltered")
+        self.assertIn("queueConsentKey(row) === active", rows_fn)
+        self.assertIn('filtered(base, "queue")', rows_fn)
+        # Reset clears both search and chip state for any tab in `filters`.
+        self.assertIn("if (tab in filters)", js_function("resetTab"))
+
     def test_navigation_is_a_tablist_with_one_tabpanel(self) -> None:
         elements = parse_elements(DASHBOARD_HTML)
         tablists = [attrs for _, attrs in elements if attrs.get("role") == "tablist"]

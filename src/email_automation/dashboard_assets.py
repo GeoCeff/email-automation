@@ -312,6 +312,9 @@ DASHBOARD_HTML = """<!doctype html>
       transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
     }
 
+    #filter-bar-queue .filter-chips { min-width: 0; max-width: 100%; }
+    #filter-bar-queue .filter-chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+
     .filter-chip:hover {
       background: var(--row-hover);
       border-color: var(--chip-active-border);
@@ -662,6 +665,7 @@ DASHBOARD_HTML = """<!doctype html>
     let currentTab = "overview";
     const search = {};
     const filters = {
+      queue: "all",
       contacts: "all",
       replies: "all"
     };
@@ -781,11 +785,11 @@ DASHBOARD_HTML = """<!doctype html>
 
     function replyStatusKey(row) {
       const raw = String(row?.status ?? "").trim().toLowerCase();
-      return raw || "(blank)";
+      return raw ? `source:${raw}` : "blank";
     }
 
     function replyStatusLabel(key) {
-      return key === "(blank)" ? "blank" : key;
+      return key === "blank" ? "Not recorded" : key.slice(7);
     }
 
     function replyStatusCounts(rows) {
@@ -810,14 +814,44 @@ DASHBOARD_HTML = """<!doctype html>
         }
       });
       const hasBlank = keys.has("(blank)");
-      keys.delete("(blank)");
+      keys.delete("blank");
       Array.from(keys).sort().forEach((status) => ordered.push(status));
-      if (hasBlank) ordered.push("(blank)");
+      if (hasBlank) ordered.push("blank");
 
       return [
         { value: "all", label: "All", count: rows.length },
         ...ordered.map((key) => ({ value: key, label: replyStatusLabel(key), count: counts.get(key) || 0 }))
       ];
+    }
+
+    function queueConsentKey(row) {
+      const raw = String(row?.consent_source ?? "").trim().toLowerCase();
+      return raw ? `source:${raw}` : "blank";
+    }
+
+    function queueFilterOptions(rows, activeFilter) {
+      const counts = new Map();
+      rows.forEach((row) => {
+        const key = queueConsentKey(row);
+        counts.set(key, (counts.get(key) || 0) + 1);
+      });
+      const keys = new Set(counts.keys());
+      if (activeFilter && activeFilter !== "all") keys.add(activeFilter);
+      const hasBlank = keys.delete("blank");
+      const ordered = Array.from(keys).sort();
+      if (hasBlank) ordered.push("blank");
+      return [
+        { value: "all", label: "All", count: rows.length },
+        ...ordered.map((key) => ({ value: key, label: key === "blank" ? "Not recorded" : key.slice(7), count: counts.get(key) || 0 }))
+      ];
+    }
+
+    function queueRowsFiltered() {
+      const active = filters.queue || "all";
+      const base = active === "all"
+        ? (state.queue || [])
+        : (state.queue || []).filter((row) => queueConsentKey(row) === active);
+      return filtered(base, "queue");
     }
 
     function replyStatusSelect(row) {
@@ -1139,10 +1173,10 @@ DASHBOARD_HTML = """<!doctype html>
 
       if (tab === "queue") {
         const allRows = state.queue || [];
-        const rows = filtered(allRows, "queue");
+        const rows = queueRowsFiltered();
         const noMatch = allRows.length > 0 && rows.length === 0;
         const message = noMatch
-          ? `No queued recipients match the current search (0 of ${allRows.length} shown).`
+          ? `No queued recipients match the current filters or search (0 of ${allRows.length} shown).`
           : "No eligible queued recipients.";
         container.innerHTML = matchSummaryHtml("queue", rows.length, allRows.length, allRows.length, queueScopeNote(false))
           + table(rows, [
@@ -1150,7 +1184,7 @@ DASHBOARD_HTML = """<!doctype html>
             { label: "Name", render: (row) => escapeHtml(row.name) },
             { label: "Company", render: (row) => escapeHtml(row.company) },
             { label: "Consent", render: (row) => escapeHtml(row.consent_source) }
-          ], message, { showReset: noMatch, tab: "queue", resetLabel: "Reset search" });
+          ], message, { showReset: noMatch, tab: "queue", resetLabel: "Reset filters" });
         wireResetButtons(container);
         return;
       }
@@ -1297,15 +1331,18 @@ DASHBOARD_HTML = """<!doctype html>
     }
 
     function renderQueue() {
+      const options = queueFilterOptions(state.queue || [], filters.queue || "all");
       $("#view").innerHTML = `
         <div class="toolbar">
           <div class="toolbar-title"><h2>Send Queue</h2>${queueScopePill()}</div>
           <div class="actions">${searchInput("queue")}</div>
         </div>
+        ${renderFilterBar("queue", "Filter queue by consent source", options, filters.queue || "all")}
         <p class="meta-note">Exact send queue snapshot from opted-in, non-suppressed, not-yet-sent contacts. Opt-outs and suppression always override opt-in. This dashboard is review-only and does not send emails.</p>
         <div class="panel">
           <div id="results-queue"></div>
         </div>`;
+      wireFilterButtons("queue");
       updateTabResults("queue");
       wireSearch();
     }
