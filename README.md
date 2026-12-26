@@ -110,6 +110,8 @@ The dashboard is local-only by default at `127.0.0.1`. It provides:
 - safe preview generation without sending mail
 - local schedules for CLI commands
 
+Sections are keyboard-accessible tabs: `Left`/`Right`/`Home`/`End` move focus, and `Enter` or `Space` opens a section. See the [dashboard guide](docs/DASHBOARD.md#keyboard-navigation).
+
 Start it with:
 
 ```powershell

@@ -136,33 +136,41 @@ DASHBOARD_HTML = """<!doctype html>
     h3 { font-size: 13px; font-weight: 720; }
     small { color: var(--muted); }
 
-    main {
-      display: grid;
-      grid-template-columns: 220px minmax(0, 1fr);
-      min-height: calc(100vh - 68px);
-    }
-
     nav {
-      padding: 18px 14px;
-      border-right: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
       background: var(--nav-bg);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
     }
 
-    nav button {
-      width: 100%;
-      justify-content: flex-start;
-      margin-bottom: 6px;
+    [role="tablist"] {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 10px 14px;
+    }
+
+    [role="tab"] {
+      flex: 0 0 auto;
+      white-space: nowrap;
       color: var(--ink);
       background: transparent;
       border-color: transparent;
     }
 
-    nav button.active {
+    [role="tab"][aria-selected="true"] {
       background: var(--nav-active-bg);
       border-color: var(--nav-active-border);
       color: var(--nav-active-ink);
+      text-decoration: underline;
+      text-decoration-thickness: 3px;
+      text-underline-offset: 6px;
+    }
+
+    [role="tab"]:focus-visible,
+    [role="tabpanel"]:focus-visible {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 2px;
     }
 
     .workspace {
@@ -593,27 +601,20 @@ DASHBOARD_HTML = """<!doctype html>
     .hide { display: none !important; }
 
     @media (max-width: 980px) {
-      main { grid-template-columns: 1fr; }
       nav {
         position: sticky;
-        top: 68px;
+        top: 0;
         z-index: 8;
-        display: flex;
-        gap: 6px;
-        overflow-x: auto;
-        border-right: 0;
-        border-bottom: 1px solid var(--line);
-      }
-      nav button {
-        width: auto;
-        white-space: nowrap;
-        margin: 0;
       }
       .stats { grid-template-columns: repeat(2, minmax(120px, 1fr)); }
       .split, .form-grid { grid-template-columns: 1fr; }
-      header { align-items: flex-start; flex-direction: column; }
+      header { position: static; align-items: flex-start; flex-direction: column; }
       .workspace { padding: 16px 14px 36px; }
       .actions input[data-search] { width: 100%; min-width: 0; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }
     }
   </style>
 </head>
@@ -628,10 +629,12 @@ DASHBOARD_HTML = """<!doctype html>
     </div>
   </header>
   <main>
-    <nav id="tabs" aria-label="Dashboard sections"></nav>
+    <nav>
+      <div id="tabs" role="tablist" aria-label="Dashboard sections" aria-orientation="horizontal"></div>
+    </nav>
     <section class="workspace">
       <div id="notice"></div>
-      <section id="view"></section>
+      <section id="view" role="tabpanel" tabindex="0"></section>
     </section>
   </main>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -965,16 +968,81 @@ DASHBOARD_HTML = """<!doctype html>
       notice.innerHTML = `<div class="notice">${state.issues.map(escapeHtml).join("<br>")}</div>`;
     }
 
-    function renderTabs() {
-      $("#tabs").innerHTML = tabs.map(([id, label]) =>
-        `<button type="button" class="${id === currentTab ? "active" : ""}" data-tab="${id}"${id === currentTab ? ' aria-current="page"' : ""}>${label}</button>`
+    function tabButtons() {
+      return Array.from(document.querySelectorAll('#tabs [role="tab"]'));
+    }
+
+    function setRovingTab(target) {
+      tabButtons().forEach((button) => {
+        button.tabIndex = button === target ? 0 : -1;
+      });
+    }
+
+    // Scroll only the tablist so the rest of the page does not move.
+    function revealTab(button) {
+      const list = $("#tabs");
+      const bounds = list.getBoundingClientRect();
+      const box = button.getBoundingClientRect();
+      const gutter = 14;
+      if (box.left < bounds.left + gutter) {
+        list.scrollLeft -= bounds.left + gutter - box.left;
+      } else if (box.right > bounds.right - gutter) {
+        list.scrollLeft += box.right - bounds.right + gutter;
+      }
+    }
+
+    // Manual activation: arrows move focus only, because opening a section
+    // rebuilds the panel and would discard unsaved form or template text.
+    function handleTabKeydown(event) {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const buttons = tabButtons();
+      const index = buttons.indexOf(event.target);
+      if (index < 0) return;
+      let next;
+      if (event.key === "ArrowRight") next = (index + 1) % buttons.length;
+      else if (event.key === "ArrowLeft") next = (index - 1 + buttons.length) % buttons.length;
+      else if (event.key === "Home") next = 0;
+      else if (event.key === "End") next = buttons.length - 1;
+      else return;
+      event.preventDefault();
+      buttons[next].focus({ preventScroll: true });
+    }
+
+    function createTabs() {
+      const list = $("#tabs");
+      list.innerHTML = tabs.map(([id, label]) =>
+        `<button type="button" role="tab" id="tab-${id}" data-tab="${id}" aria-controls="view">${label}</button>`
       ).join("");
-      document.querySelectorAll("[data-tab]").forEach((button) => {
+      tabButtons().forEach((button) => {
         button.addEventListener("click", () => {
-          currentTab = button.dataset.tab;
-          render();
+          if (currentTab !== button.dataset.tab) {
+            currentTab = button.dataset.tab;
+            render();
+          }
+          revealTab(button);
         });
       });
+      list.addEventListener("keydown", handleTabKeydown);
+      list.addEventListener("focusin", (event) => {
+        setRovingTab(event.target);
+        revealTab(event.target);
+      });
+      list.addEventListener("focusout", (event) => {
+        if (!list.contains(event.relatedTarget)) setRovingTab($(`#tab-${currentTab}`));
+      });
+    }
+
+    // Buttons are created once and then updated in place so focus survives renders.
+    function renderTabs() {
+      if (!tabButtons().length) createTabs();
+      const buttons = tabButtons();
+      buttons.forEach((button) => {
+        const selected = button.dataset.tab === currentTab;
+        button.classList.toggle("active", selected);
+        button.setAttribute("aria-selected", selected ? "true" : "false");
+      });
+      setRovingTab(buttons.find((button) => button === document.activeElement) || $(`#tab-${currentTab}`));
+      $("#view").setAttribute("aria-labelledby", `tab-${currentTab}`);
     }
 
     function metric(label, value) {
